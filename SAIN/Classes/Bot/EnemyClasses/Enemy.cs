@@ -314,7 +314,8 @@ public class Enemy : BotBase, ISPlayer
             return false;
         }
 
-        if (!enemy.PlayerComponent.IsActive)
+        // PlayerComponent here is the owning bot's (from BotBase), the enemy's own state is EnemyPlayerComponent.
+        if (enemy.EnemyPlayerComponent == null || !enemy.EnemyPlayerComponent.IsActive)
         {
             return false;
         }
