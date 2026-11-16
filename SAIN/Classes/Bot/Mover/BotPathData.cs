@@ -436,11 +436,20 @@ public class BotPathDataManual(BotComponent bot, IBotPathFinder pathFinder) : IB
             Bot.AimDownSightsController.SetADS(false);
             if (Bot.DoorOpener.Interacting || Bot.DoorOpener.TryInteractWithDoor(type, Time.time, data))
             {
-                //DoorDataStruct doorData = Bot.DoorOpener.GetActiveDoor();
-                //Logger.LogDebug($"[{Bot.name}]:[{Id}]: Reverse Path");
-                Vector3 position = CurrentIndex == 0 ? StartPosition : PathCorners[CurrentIndex - 1].Position;
-                Vector3 dirNormal = (position - Bot.Position).normalized;
-                Bot.PlayerComponent.CharacterController.SetTargetMoveDirection(position, position, Bot.PlayerComponent, 0.33f, 1.33f);
+                if (Bot.DoorOpener.GetBackOffDirection(out Vector3 backOff))
+                {
+                    Bot.PlayerComponent.CharacterController.SetTargetMoveDirection(
+                        backOff,
+                        Bot.Position + backOff.normalized,
+                        Bot.PlayerComponent,
+                        0.33f,
+                        1.33f
+                    );
+                }
+                else
+                {
+                    Bot.Player.Move(Vector2.zero);
+                }
                 return true;
             }
         }
@@ -513,7 +522,15 @@ public class BotPathDataManual(BotComponent bot, IBotPathFinder pathFinder) : IB
             _lastCheckedMoveData = currentMoveData;
             if (_timeNotMoving > 0f)
             {
-                if (CheckObjectInWay(BotPosition(), CurrentCornerMoveData.CornerDirectionFromBot, 1f, 0.2f, 1f))
+                EDoorBlock doorBlock = Bot.DoorOpener.CheckBlockingDoor(this);
+                if (doorBlock == EDoorBlock.Handled)
+                {
+                    _timeNotMoving = -1f;
+                    return false;
+                }
+                // A door in the way that can't be used yet: wait it out, no recalc spam or jumping at it.
+                bool doorInWay = doorBlock == EDoorBlock.Blocked;
+                if (!doorInWay && CheckObjectInWay(BotPosition(), CurrentCornerMoveData.CornerDirectionFromBot, 1f, 0.2f, 1f))
                 {
                     //Logger.LogDebug($"[{Bot.name}]:[{Id}]: recalc from object in way: " +
                     //    $"{currentMoveData.CornerDirectionFromBot}:" +
@@ -534,6 +551,10 @@ public class BotPathDataManual(BotComponent bot, IBotPathFinder pathFinder) : IB
                     //    $"{currentMoveData.SqrMagnitude}");
                     PathRecalcRequested = true;
                     return true;
+                }
+                else if (doorInWay)
+                {
+                    return false;
                 }
                 else if (timeSinceNoMove > GlobalSettingsClass.Instance.Move.BOT_NOMOVE_TRYJUMP_TIME)
                 {

@@ -55,21 +55,26 @@ public class PlayerSpawnTracker
 
     public PlayerComponent FindClosestHumanPlayer(out float distance, PlayerComponent quierrier, out Player player)
     {
+        // Linear min scan, sorting the whole list per bot just to read the first human was wasted work.
         List<OtherPlayerData> otherPlayers = quierrier.OtherPlayersData.DataList;
-        otherPlayers.Sort((x, y) => x.DistanceData.Distance.CompareTo(y.DistanceData.Distance));
+        OtherPlayerData closest = null;
+        float closestDist = float.MaxValue;
         for (int i = 0; i < otherPlayers.Count; i++)
         {
             OtherPlayerData otherPlayer = otherPlayers[i];
-            if (otherPlayer != null && !otherPlayer.OtherPlayerComponent.IsAI)
+            if (otherPlayer?.OtherPlayerComponent != null && !otherPlayer.OtherPlayerComponent.IsAI)
             {
-                distance = otherPlayer.DistanceData.Distance;
-                player = otherPlayer.OtherPlayerComponent.Player;
-                return otherPlayer.OtherPlayerComponent;
+                float dist = otherPlayer.DistanceData.Distance;
+                if (dist < closestDist)
+                {
+                    closestDist = dist;
+                    closest = otherPlayer;
+                }
             }
         }
-        distance = float.MaxValue;
-        player = null;
-        return null;
+        distance = closestDist;
+        player = closest?.OtherPlayerComponent.Player;
+        return closest?.OtherPlayerComponent;
     }
 
     public PlayerComponent AddPlayerManual(IPlayer player)

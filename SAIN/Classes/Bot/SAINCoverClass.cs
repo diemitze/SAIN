@@ -86,6 +86,9 @@ public class SAINCoverClass : BotComponentClassBase
     }
 
     private readonly List<CoverPoint> _coverPoints = [];
+    private const float RECENT_COVER_MEMORY_SEC = 8f;
+    private CoverPoint _recentCoverTarget;
+    private float _recentCoverExpireTime;
 
     private CoverPoint FindCoverPoint()
     {
@@ -98,6 +101,20 @@ public class SAINCoverClass : BotComponentClassBase
         if (_coverPoints.Count == 0)
         {
             return null;
+        }
+
+        // Resume the cover we just had, otherwise every decision flip picks a new point and the bot zigzags.
+        CoverPoint recent = _recentCoverTarget;
+        _recentCoverTarget = null;
+        if (
+            recent != null
+            && _recentCoverExpireTime > Time.time
+            && !recent.Spotted
+            && _coverPoints.Contains(recent)
+            && Bot.Mover.GoToCoverPoint(recent, _shallSprint, ESprintUrgency.High)
+        )
+        {
+            return recent;
         }
 
         _coverPoints.Sort((x, y) => x.PathData.PathLength.CompareTo(y.PathData.PathLength));
@@ -227,11 +244,16 @@ public class SAINCoverClass : BotComponentClassBase
                 SetCoverSeekingState(ECoverSeekingState.HoldInCover);
                 return;
             }
-            if (CoverPoint_MovingTo != null && Bot.Mover.GoToCoverPoint(CoverPoint_MovingTo, _shallSprint, ESprintUrgency.High))
+            if (
+                !CoverPoint_MovingTo.CoverData.IsBad
+                && Bot.Mover.GoToCoverPoint(CoverPoint_MovingTo, _shallSprint, ESprintUrgency.High)
+            )
             {
                 SetCoverSeekingState(ECoverSeekingState.MoveTo);
                 return;
             }
+            // Target went bad or unreachable, pick another this tick instead of standing on a stale one.
+            CoverPoint_MovingTo = null;
         }
 
         if (CoverPoint_MovingTo == null)
@@ -287,6 +309,8 @@ public class SAINCoverClass : BotComponentClassBase
                 break;
 
             case ECoverSeekingState.None:
+                _recentCoverTarget = CoverPoint_MovingTo ?? CoverInUse;
+                _recentCoverExpireTime = Time.time + RECENT_COVER_MEMORY_SEC;
                 CoverInUse = null;
                 CoverPoint_MovingTo = null;
                 _shallSprint = false;

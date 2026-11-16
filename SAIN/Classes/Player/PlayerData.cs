@@ -12,7 +12,7 @@ public class OtherPlayerData(string id, PlayerComponent Component)
     public readonly string ProfileId = id;
     public readonly PlayerComponent OtherPlayerComponent = Component;
     public PlayerDistanceData DistanceData { get; } = new PlayerDistanceData(Component);
-    public OtherPlayerLoSData LoSData { get; } = new OtherPlayerLoSData(Component.Player);
+    // OtherPlayerLoSData was built per player pair (two persistent NativeArrays each) but never read, so it is no longer created.
 
     public bool IsInHearingRadius_Footsteps
     {
@@ -24,10 +24,7 @@ public class OtherPlayerData(string id, PlayerComponent Component)
         get { return DistanceData.Distance <= 500.0f; }
     }
 
-    public void Dispose()
-    {
-        LoSData.Dispose();
-    }
+    public void Dispose() { }
 }
 
 public class OtherPlayerLoSData

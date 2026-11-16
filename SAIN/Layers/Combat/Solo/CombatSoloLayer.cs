@@ -26,6 +26,9 @@ internal class CombatSoloLayer(BotOwner bot, int priority) : SAINLayer(bot, prio
             case ECombatDecision.MoveToEngage:
                 return new Action(typeof(MoveToEngageAction), $"{_lastDecision}");
 
+            case ECombatDecision.UseStationaryWeapon:
+                return new Action(typeof(UseStationaryAction), $"{_lastDecision}");
+
             case ECombatDecision.MeleeAttack:
                 return new Action(typeof(MeleeAttackAction), $"{_lastDecision}");
 

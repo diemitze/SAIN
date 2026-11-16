@@ -11,7 +11,12 @@ namespace SAIN.SAINComponent.Classes.Decision;
 public class SquadDecisionClass : BotBase
 {
     public SquadDecisionClass(BotComponent sain)
-        : base(sain) { }
+        : base(sain)
+    {
+        Flank = new FlankController(sain);
+    }
+
+    public FlankController Flank { get; }
 
     private BotSquadContainer Squad
     {
@@ -22,6 +27,12 @@ public class SquadDecisionClass : BotBase
     {
         Decision = ESquadDecision.None;
         if (!Squad.BotInGroup || Bot.Squad.SquadInfo?.LeaderComponent == null || Squad.LeaderComponent?.IsDead == true)
+        {
+            return false;
+        }
+
+        // Don't pull a gunner off a mounted gun for squad orders, the linger timer decides when it leaves.
+        if (Bot.Decision.CurrentCombatDecision == ECombatDecision.UseStationaryWeapon)
         {
             return false;
         }
@@ -51,6 +62,12 @@ public class SquadDecisionClass : BotBase
         if (shallPushSuppressedEnemy(myEnemy))
         {
             Decision = ESquadDecision.PushSuppressedEnemy;
+            return true;
+        }
+        if (shallFlank(myEnemy))
+        {
+            // Surround was declared upstream but never implemented, reused here for flanking.
+            Decision = ESquadDecision.Surround;
             return true;
         }
         if (myEnemy != null)
@@ -191,11 +208,140 @@ public class SquadDecisionClass : BotBase
         return false;
     }
 
+    private const float FLANK_CHECK_INTERVAL = 4f;
+    private const float FLANK_MIN_ENEMY_DIST = 15f;
+    private const float FLANK_MAX_ENEMY_DIST = 90f;
+    private const float FLANK_MAX_TIME_SINCE_SEEN = 30f;
+    private const float PINNER_MAX_TIME_SINCE_SEEN = 5f;
+    private float _nextFlankRollTime;
+
+    private bool shallFlank(Enemy enemy)
+    {
+        if (enemy == null)
+        {
+            Flank.End();
+            return false;
+        }
+        if (Flank.IsFlanking(enemy))
+        {
+            return Flank.Continue(enemy);
+        }
+        if (Flank.Active)
+        {
+            Flank.End();
+        }
+
+        // Lite scavs never start a flank, the candidate search is a burst of path calcs.
+        if (Flank.OnCooldown || enemy.IsVisible || enemy.IsZombie || Bot.IsLiteScav)
+        {
+            return false;
+        }
+        if (!enemy.Seen || enemy.TimeSinceSeen > FLANK_MAX_TIME_SINCE_SEEN)
+        {
+            return false;
+        }
+        if (enemy.RealDistance < FLANK_MIN_ENEMY_DIST || enemy.RealDistance > FLANK_MAX_ENEMY_DIST)
+        {
+            return false;
+        }
+        var health = Bot.Memory.Health.HealthStatus;
+        if (health != ETagStatus.Healthy && health != ETagStatus.Injured)
+        {
+            return false;
+        }
+        if (Bot.Suppression.IsSuppressed || Bot.Decision.SelfActionDecisions.LowOnAmmo(0.5f))
+        {
+            return false;
+        }
+
+        BotComponent pinner = FindPinner(enemy);
+        if (pinner == null)
+        {
+            return false;
+        }
+
+        if (_nextFlankRollTime > Time.time)
+        {
+            return false;
+        }
+        _nextFlankRollTime = Time.time + FLANK_CHECK_INTERVAL;
+        // Aggressive personalities flank more often, timid ones rarely.
+        float chance = Mathf.Clamp(35f * Bot.Info.AggressionMultiplier, 10f, 80f);
+        if (!EFTMath.RandomBool(chance))
+        {
+            return false;
+        }
+
+        return Flank.TryStart(enemy, pinner.Position);
+    }
+
+    /// <summary> A squadmate who currently has eyes on the target, unless someone is already flanking it. </summary>
+    private BotComponent FindPinner(Enemy enemy)
+    {
+        string enemyId = enemy.EnemyPlayer.ProfileId;
+        BotComponent pinner = null;
+        foreach (var member in Squad.Members.Values)
+        {
+            if (member == null || member.ProfileId == Bot.ProfileId || member.BotOwner?.IsDead != false)
+            {
+                continue;
+            }
+            Enemy memberEnemy = member.GoalEnemy;
+            if (memberEnemy?.EnemyPlayer.ProfileId != enemyId)
+            {
+                continue;
+            }
+            if (member.Decision.CurrentSquadDecision == ESquadDecision.Surround)
+            {
+                return null;
+            }
+            if (pinner == null && (memberEnemy.IsVisible || (memberEnemy.Seen && memberEnemy.TimeSinceSeen < PINNER_MAX_TIME_SINCE_SEEN)))
+            {
+                pinner = member;
+            }
+        }
+        return pinner;
+    }
+
+    // Two bots push, the rest hold overwatch on the last known spot until the pushers get there or die.
+    private const int MAX_SQUAD_PUSHERS = 2;
+
+    public bool SquadPushIsFull(Enemy enemy)
+    {
+        if (enemy == null || !Squad.BotInGroup || Squad.Members == null)
+        {
+            return false;
+        }
+        string enemyId = enemy.EnemyPlayer.ProfileId;
+        int pushers = 0;
+        foreach (var member in Squad.Members.Values)
+        {
+            if (member == null || member.ProfileId == Bot.ProfileId || member.BotOwner?.IsDead != false)
+            {
+                continue;
+            }
+            if (member.GoalEnemy?.EnemyPlayer.ProfileId != enemyId)
+            {
+                continue;
+            }
+            if (member.Decision.IsSearching || member.Decision.CurrentSquadDecision == ESquadDecision.Help)
+            {
+                pushers++;
+            }
+        }
+        return pushers >= MAX_SQUAD_PUSHERS;
+    }
+
     private bool shallGroupSearch()
     {
         if (Bot.Info.Profile.IsBoss && Bot.Info.Profile.WildSpawnType != WildSpawnType.bossKnight)
         {
             //return false;
+        }
+
+        if (Bot.Decision.CurrentSquadDecision != ESquadDecision.GroupSearch && SquadPushIsFull(Bot.GoalEnemy))
+        {
+            return false;
         }
 
         foreach (var member in Bot.Squad.Members.Values)

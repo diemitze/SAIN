@@ -137,6 +137,12 @@ public class GameWorldComponent : MonoBehaviour
             Location.ManualUpdate(CurrentTime, DeltaTime);
             findSpawnPointMarkers();
             HashSet<PlayerComponent> players = PlayerTracker?.AlivePlayerArray;
+            // Removal never touched this set, so destroyed components piled up in it all raid.
+            if (players != null && _nextPurgeTime < CurrentTime)
+            {
+                _nextPurgeTime = CurrentTime + 1f;
+                players.RemoveWhere(p => p == null);
+            }
             if (players != null && players.Count > 0)
             {
                 foreach (PlayerComponent Player in players)
@@ -151,6 +157,8 @@ public class GameWorldComponent : MonoBehaviour
             }
         }
     }
+
+    private float _nextPurgeTime;
 
     private const float _Sounds_PlayerCache_Interval = 1f / 30f;
     private const float _Sounds_BotCache_Interval = 1f / 15f;
@@ -188,6 +196,10 @@ public class GameWorldComponent : MonoBehaviour
     protected static void UpdatePlayerSoundCache(PlayerComponent Player)
     {
         List<SoundEvent> events = Player.AISoundCachedEvents;
+        if (events.Count == 0)
+        {
+            return;
+        }
         if (Player.IsActive)
         {
             foreach (OtherPlayerData OtherPlayerData in Player.OtherPlayersData.DataHashSet)

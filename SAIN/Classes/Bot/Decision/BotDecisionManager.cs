@@ -243,6 +243,11 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
             SetDecisions(ECombatDecision.SeekCover, ESquadDecision.None, Bot.Decision.CurrentSelfDecision, enemy);
             return;
         }
+        if (ShallSquadSearcherThrowGrenade(enemy))
+        {
+            SetDecisions(ECombatDecision.ThrowGrenade, ESquadDecision.None, ESelfActionType.None, enemy);
+            return;
+        }
         if (BaseClass.SquadDecisions.GetDecision(out ESquadDecision squadDecision, enemy))
         {
             SetDecisions(ECombatDecision.None, squadDecision, ESelfActionType.None, enemy);
@@ -348,6 +353,19 @@ public class BotDecisionManager(SAINDecisionClass decisionClass) : BotSubClass<S
         {
             SetDecisions(ECombatDecision.None, ESquadDecision.None, ESelfActionType.None, null);
         }
+    }
+
+    // Squad decisions skip the solo tree, so group searchers never nade a room before entering it.
+    private bool ShallSquadSearcherThrowGrenade(Enemy enemy)
+    {
+        bool squadSearching =
+            CurrentCombatDecision == ECombatDecision.ThrowGrenade
+            || CurrentSquadDecision is ESquadDecision.GroupSearch or ESquadDecision.Search or ESquadDecision.Help;
+        if (!squadSearching || Bot.Suppression.IsHeavySuppressed)
+        {
+            return false;
+        }
+        return Bot.Grenade.GrenadeThrowDecider.GetDecision(enemy, out _);
     }
 
     private bool ContinueMoveToCover()

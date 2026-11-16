@@ -87,7 +87,7 @@ public class CoverAnalyzer(BotComponent bot, CoverFinderComponent coverFinder) :
                         Vector3.down,
                         out RaycastHit raycastHit,
                         colliderHeight * 0.55f,
-                        LayersMaskController.HighPolyWithTerrainNoGrassMask
+                        LayersMaskController.HighPolyWithTerrainMask
                     )
                 )
                 {
@@ -145,7 +145,8 @@ public class CoverAnalyzer(BotComponent bot, CoverFinderComponent coverFinder) :
     {
         Vector3 dirTargetToBot = -targetDirectionNormal;
         Vector3 dirTargetToCover = (coverPosition - targetPosition).normalized;
-        if (Vector3.Dot(dirTargetToBot, dirTargetToCover) < 0)
+        // Above 0 so bots don't loop round the enemy's flank to reach cover.
+        if (Vector3.Dot(dirTargetToBot, dirTargetToCover) < 0.3f)
         {
             return false; // Cover is behind target
         }
@@ -180,11 +181,17 @@ public class CoverAnalyzer(BotComponent bot, CoverFinderComponent coverFinder) :
 
     private static bool checkPathToEnemy(NavMeshPath path, Vector3 targetPosition)
     {
-        const float PATH_NODE_MIN_DIST_SQR = 0.5f;
+        // Same clearance as the cover itself, so the route doesn't run past the enemy.
+        float minDistSqr = CoverFinderComponent.CoverMinEnemyDistSqr;
         Vector3[] corners = path.corners;
+        if (corners.Length > 0 && (corners[0] - targetPosition).sqrMagnitude < minDistSqr)
+        {
+            // Already inside the radius, any escape route starts near the enemy.
+            minDistSqr = 0.5f;
+        }
         for (int i = 0; i < corners.Length - 1; i++)
         {
-            if (IsPositionNearLineSegment(targetPosition, corners[i], corners[i + 1], PATH_NODE_MIN_DIST_SQR))
+            if (IsPositionNearLineSegment(targetPosition, corners[i], corners[i + 1], minDistSqr))
             {
                 return false;
             }
@@ -200,11 +207,11 @@ public class CoverAnalyzer(BotComponent bot, CoverFinderComponent coverFinder) :
         float lineLength = lineDir.sqrMagnitude;
         if (lineLength < 0.01f)
         {
-            return (position - start).magnitude <= maxDistanceSqr;
+            return (position - start).sqrMagnitude <= maxDistanceSqr;
         }
 
-        // Project position onto the line (clamped to segment)
-        float t = Vector3.Dot(position - start, lineDir.normalized) / lineLength;
+        // Project position onto the line (clamped to segment). lineLength is squared, so use the raw direction.
+        float t = Vector3.Dot(position - start, lineDir) / lineLength;
         t = Mathf.Clamp01(t); // Clamp between 0 and 1 for segment
 
         Vector3 closestPoint = start + t * lineDir;

@@ -85,7 +85,64 @@ public class SAINPlugin : BaseUnityPlugin
             new KeyboardShortcut(KeyCode.F6),
             "The keyboard shortcut that toggles editor"
         );
+
+        // Client-side so the SAIN server mod and its presets don't need changing.
+        const string mounted = "Mounted Guns";
+        StationaryEnabled = Config.Bind(mounted, "Bots Use Mounted Guns", true, "Bots near a mounted gun man it when their target is in its arc");
+        StationaryForceCanUse = Config.Bind(
+            mounted,
+            "Allow For All Bot Types",
+            true,
+            "Many bot difficulty files disable mounted gun use. This overrides that"
+        );
+        StationaryMaxSearchDistance = Config.Bind(
+            mounted,
+            "Max Distance To Gun",
+            50f,
+            new ConfigDescription("How far a bot will travel to reach a mounted gun", new AcceptableValueRange<float>(10f, 150f))
+        );
+        StationaryMinEnemyDistance = Config.Bind(
+            mounted,
+            "Min Target Distance",
+            30f,
+            new ConfigDescription("Bots don't bother with a mounted gun for closer fights", new AcceptableValueRange<float>(5f, 200f))
+        );
+        StationaryLingerTime = Config.Bind(
+            mounted,
+            "Stay On Gun After Losing Sight",
+            20f,
+            new ConfigDescription("Seconds a bot keeps the gun trained on where you were", new AcceptableValueRange<float>(0f, 60f))
+        );
+
+        const string perf = "Performance";
+        LiteScavsEnabled = Config.Bind(
+            perf,
+            "Lighter Scav AI",
+            true,
+            "AI scavs (not player scavs) think less often about other bots, search cover slower, skip cover in AI fights far from you, and never flank. Fights against you are unchanged. PMCs, bosses and other bots are never affected"
+        );
+        LiteScavs.Enabled = LiteScavsEnabled.Value;
+        LiteScavsEnabled.SettingChanged += (_, _) => LiteScavs.Enabled = LiteScavsEnabled.Value;
+
+        CorrectVisionTiming = Config.Bind(
+            "Fixes",
+            "Correct Vision Timing",
+            true,
+            "SAIN fed EFT's sight check how late each look ran instead of the time since the last look, so every bot built up sight of you much slower than intended. On = fixed (bots spot you faster). Off = old SAIN behaviour"
+        );
+        LiteScavs.CorrectVisionTiming = CorrectVisionTiming.Value;
+        CorrectVisionTiming.SettingChanged += (_, _) => LiteScavs.CorrectVisionTiming = CorrectVisionTiming.Value;
     }
+
+    public static ConfigEntry<bool> CorrectVisionTiming { get; private set; }
+
+    public static ConfigEntry<bool> LiteScavsEnabled { get; private set; }
+
+    public static ConfigEntry<bool> StationaryEnabled { get; private set; }
+    public static ConfigEntry<bool> StationaryForceCanUse { get; private set; }
+    public static ConfigEntry<float> StationaryMaxSearchDistance { get; private set; }
+    public static ConfigEntry<float> StationaryMinEnemyDistance { get; private set; }
+    public static ConfigEntry<float> StationaryLingerTime { get; private set; }
 
     public static ConfigEntry<bool> OpenEditorButton { get; private set; }
 

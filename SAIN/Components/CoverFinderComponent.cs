@@ -5,6 +5,7 @@ using SAIN.Helpers;
 using SAIN.Models.Enums;
 using SAIN.Plugin;
 using SAIN.Preset;
+using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using SAIN.SAINComponent.SubComponents.CoverFinder;
@@ -105,83 +106,108 @@ public class CoverFinderComponent : BotComponentBase
     }
 
     private float _nextGetCollidersTime;
+    private float _nextHandleListsTime;
+    private Vector3 _lastHandleListsPosition;
     private readonly SainBotCoverData CoverData = new();
+
+    // Filled over many frames, then swapped in so readers never see a half-built list.
+    private readonly List<CoverPoint> _scanPoints = [];
+
+    private const float FAILED_COLLIDER_RETRY_TIME = 2f;
+    private const float FAILED_COLLIDER_TARGET_MOVE_SQR = 3f * 3f;
 
     private IEnumerator FindCoverLoop()
     {
         WaitForSeconds wait = new(FIND_COVER_INTERVAL);
+        WaitForSeconds liteWait = new(LiteScavs.COVER_SCAN_INTERVAL);
         while (Bot != null)
         {
+            bool liteScav = Bot.IsLiteScav;
+            bool lite = liteScav || PerformanceMode;
             Enemy enemy = Bot.EnemyController.GoalEnemy;
-            if (enemy != null)
+            if (enemy != null && !(liteScav && SkipForBackgroundFight(enemy)))
             {
                 int max = 5;
                 CurrentStatus = ECoverFinderStatus.SearchingColliders;
 
-                if (_nextGetCollidersTime < Time.time)
+                float time = Time.time;
+                if (_nextGetCollidersTime < time)
                 {
-                    _nextGetCollidersTime = Time.time + 4;
+                    _nextGetCollidersTime = time + (lite ? LiteScavs.COVER_QUERY_INTERVAL : 4f);
                     SainBotCoverData.BotColliderQueryParams queryParams = new()
                     {
                         origin = Bot.NavMeshPosition + Vector3.up * 0.25f,
                         halfExtents = new Vector3(35, 5, 35),
-                        mask = LayersMaskController.HighPolyWithTerrainNoGrassMask,
-                        minColliderSize = new(0.25f, GlobalSettingsClass.Instance.General.Cover.CoverMinHeight, 0.25f),
+                        // No Foliage layer, bushes stop no bullets
+                        mask = LayersMaskController.HighPolyWithTerrainMask,
+                        minColliderSize = new(0.25f, CoverMinHeight, 0.25f),
                         maxColliderSize = new(30f, 30f, 30f),
                     };
                     CoverData.OverlapBoxAndFilter(queryParams);
+                    _nextHandleListsTime = 0f;
                 }
-                CoverData.HandleLists(Bot.NavMeshPosition);
+
+                Vector3 navPosition = Bot.NavMeshPosition;
+                if (_nextHandleListsTime < time || (navPosition - _lastHandleListsPosition).sqrMagnitude > 1f)
+                {
+                    _nextHandleListsTime = time + 1f;
+                    _lastHandleListsPosition = navPosition;
+                    CoverData.HandleLists(navPosition);
+                }
 
                 _totalChecked = 0;
 
-                CoverPoints.Clear();
-                CurrentStatus = ECoverFinderStatus.SearchingColliders;
+                _scanPoints.Clear();
                 List<SainBotColliderData> validCollders = CoverData.ValidCollidersList;
                 int validCount = validCollders.Count;
-                for (int i = 0; i < validCount; i++)
+                for (int i = 0; i < validCount && i < validCollders.Count; i++)
                 {
                     SainBotColliderData colliderData = validCollders[i];
                     Collider collider = colliderData.Collider;
                     if (collider == null)
                     {
-#if DEBUG
-                        Logger.LogDebug("collider null");
-#endif
                         continue;
                     }
                     _totalChecked++;
                     enemy = Bot.EnemyController.GoalEnemy;
                     if (enemy == null || enemy.LastKnownPosition == null)
                     {
-#if DEBUG
-                        Logger.LogDebug("enemy null");
-#endif
                         break;
                     }
+                    time = Time.time;
                     Vector3 targetPosition = enemy.LastKnownPosition.Value;
                     Vector3 botPosition = Bot.NavMeshPosition;
                     Vector3 targetDirNormal = (targetPosition - botPosition).normalized;
-                    if (colliderData.CoverPoint != null)
+                    bool didWork = true;
+                    CoverPoint existing = colliderData.CoverPoint;
+                    if (existing != null)
                     {
-                        if (
-                            colliderData.CoverPoint.ShallUpdate(enemy.EnemyProfileId)
-                            && !CoverAnalyzer.RecheckCoverPoint(
-                                colliderData.CoverPoint,
+                        // Only change IsBad when a recheck actually ran, or failed points flip back to good.
+                        if (existing.ShallUpdate(enemy.EnemyProfileId))
+                        {
+                            existing.CoverData.IsBad = !CoverAnalyzer.RecheckCoverPoint(
+                                existing,
                                 targetPosition,
                                 targetDirNormal,
                                 botPosition,
                                 out _
-                            )
-                        )
-                        {
-                            colliderData.CoverPoint.CoverData.IsBad = true;
+                            );
                         }
                         else
                         {
-                            colliderData.CoverPoint.CoverData.IsBad = false;
-                            CoverPoints.Add(colliderData.CoverPoint);
+                            didWork = false;
                         }
+                        if (!existing.CoverData.IsBad)
+                        {
+                            _scanPoints.Add(existing);
+                        }
+                    }
+                    else if (
+                        time < colliderData.RetryTime
+                        && (targetPosition - colliderData.FailedTargetPosition).sqrMagnitude < FAILED_COLLIDER_TARGET_MOVE_SQR
+                    )
+                    {
+                        didWork = false;
                     }
                     else if (
                         CoverAnalyzer.CheckCreateNewCoverPoint(
@@ -194,25 +220,47 @@ public class CoverFinderComponent : BotComponentBase
                         )
                     )
                     {
-                        CoverPoints.Add(newPoint);
+                        _scanPoints.Add(newPoint);
                         colliderData.CoverPoint = newPoint;
-                        CoverData.ValidCollidersList[i] = colliderData;
+                        validCollders[i] = colliderData;
                     }
-                    if (CoverPoints.Count >= max)
+                    else
+                    {
+                        colliderData.RetryTime = time + (lite ? FAILED_COLLIDER_RETRY_TIME * 2f : FAILED_COLLIDER_RETRY_TIME);
+                        colliderData.FailedTargetPosition = targetPosition;
+                        validCollders[i] = colliderData;
+                    }
+                    if (_scanPoints.Count >= max)
                     {
                         break;
                     }
 
-                    yield return null;
+                    if (didWork)
+                    {
+                        yield return null;
+                    }
                 }
-                sort(CoverPoints.Count, CoverPoints);
+                sort(_scanPoints.Count, _scanPoints);
+                CoverPoints.Clear();
+                CoverPoints.AddRange(_scanPoints);
 #if DEBUG
                 log(CoverPoints.Count);
 #endif
             }
             CurrentStatus = ECoverFinderStatus.None;
-            yield return wait;
+            yield return lite ? liteWait : wait;
         }
+    }
+
+    /// <summary>
+    /// Scav fighting another bot far from any human: nobody will see it, skip the cover search.
+    /// </summary>
+    private bool SkipForBackgroundFight(Enemy enemy)
+    {
+        return enemy.IsAI
+            && GlobalSettingsClass.Instance.General.AILimit.LimitAIvsAIGlobal
+            && !Bot.EnemyController.ActiveHumanEnemy
+            && Bot.CurrentAILimit >= AILimitSetting.Far;
     }
 
     private void sort(int coverCount, List<CoverPoint> points)

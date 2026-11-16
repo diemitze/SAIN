@@ -8,6 +8,10 @@ public struct SainBotColliderData(Collider collider)
     public CoverPoint CoverPoint = null;
     public float SqrMagnitude;
 
+    // A collider that gave no cover isn't retested until this time, unless the target moved.
+    public float RetryTime;
+    public Vector3 FailedTargetPosition;
+
     public static bool operator ==(SainBotColliderData left, SainBotColliderData right)
     {
         return Equals(left.Collider, right.Collider);

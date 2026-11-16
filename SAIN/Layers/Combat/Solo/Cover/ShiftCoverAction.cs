@@ -71,30 +71,53 @@ internal class ShiftCoverAction(BotOwner bot) : BotAction(bot, nameof(ShiftCover
                 }
 
                 List<CoverPoint> coverPoints = Bot.Cover.CoverFinder.CoverPoints;
+                Vector3? enemyPos = Bot.GoalEnemy?.KnownPlaces.LastKnownPosition;
+                float currentEnemyDist = enemyPos != null ? (coverInUse.Position - enemyPos.Value).magnitude : 0f;
 
                 for (int i = 0; i < coverPoints.Count; i++)
                 {
                     CoverPoint shiftCoverTarget = coverPoints[i];
 
-                    if (shiftCoverTarget.CoverHeight > coverInUse.CoverHeight && !UsedPoints.Contains(shiftCoverTarget))
+                    if (shiftCoverTarget.CoverHeight <= coverInUse.CoverHeight || UsedPoints.Contains(shiftCoverTarget))
                     {
-                        for (int j = 0; j < UsedPoints.Count; j++)
-                        {
-                            if (
-                                (UsedPoints[j].Position - shiftCoverTarget.Position).sqrMagnitude > 5f
-                                && Bot.Mover.GoToCoverPoint(shiftCoverTarget, false)
-                            )
-                            {
-                                NewPoint = shiftCoverTarget;
-                                return true;
-                            }
-                        }
+                        continue;
+                    }
+                    // Shifting is a reposition, not a retreat. Backing off here is what makes bots wander away then creep back.
+                    if (
+                        enemyPos != null
+                        && (shiftCoverTarget.Position - enemyPos.Value).magnitude > currentEnemyDist + SHIFT_MAX_EXTRA_ENEMY_DIST
+                    )
+                    {
+                        continue;
+                    }
+                    if (TooCloseToUsedPoint(shiftCoverTarget))
+                    {
+                        continue;
+                    }
+                    if (Bot.Mover.GoToCoverPoint(shiftCoverTarget, false))
+                    {
+                        NewPoint = shiftCoverTarget;
+                        return true;
                     }
                 }
             }
             if (NewPoint == null)
             {
                 Bot.Decision.EnemyDecisions.ShiftCoverComplete = true;
+            }
+        }
+        return false;
+    }
+
+    private const float SHIFT_MAX_EXTRA_ENEMY_DIST = 3f;
+
+    private bool TooCloseToUsedPoint(CoverPoint point)
+    {
+        for (int j = 0; j < UsedPoints.Count; j++)
+        {
+            if ((UsedPoints[j].Position - point.Position).sqrMagnitude <= 5f)
+            {
+                return true;
             }
         }
         return false;

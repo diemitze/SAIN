@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using EFT;
 using SAIN.Components;
+using SAIN.Helpers;
 using SAIN.Preset.Shared.Enums;
 using SAIN.Preset.Shared.Helpers;
 
@@ -132,6 +133,7 @@ public class SAINEnemyController : BotComponentClassBase
         }
         bool searching = bot.Decision.CurrentCombatDecision == ECombatDecision.Search;
         float forgetEnemyTime = bot.Info.ForgetEnemyTime;
+        bool liteScav = bot.IsLiteScav;
         foreach (Enemy Enemy in EnemiesArray)
         {
             if (!Enemy.CheckValid())
@@ -152,6 +154,22 @@ public class SAINEnemyController : BotComponentClassBase
 
                 _allyIdsToRemove.Add(Enemy.EnemyProfileId);
                 continue;
+            }
+            // Humans and anything the scav knows about or can see still tick every frame.
+            if (
+                liteScav
+                && Enemy.IsAI
+                && !Enemy.EnemyKnown
+                && !Enemy.IsVisible
+                && !Enemy.InLineOfSight
+                && !Enemy.IsCurrentEnemy
+            )
+            {
+                if (Enemy.NextIdleTickTime > currentTime)
+                {
+                    continue;
+                }
+                Enemy.NextIdleTickTime = currentTime + LiteScavs.IDLE_AI_ENEMY_TICK * UnityEngine.Random.Range(0.8f, 1.2f);
             }
             Enemy.TickEnemy(currentTime, forgetEnemyTime, searching);
         }

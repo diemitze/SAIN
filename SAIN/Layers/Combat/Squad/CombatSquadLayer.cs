@@ -36,6 +36,9 @@ internal class CombatSquadLayer(BotOwner botOwner, int priority) : SAINLayer(bot
             case ESquadDecision.Help:
                 return new Action(typeof(SearchAction), $"{LastActionDecision}");
 
+            case ESquadDecision.Surround:
+                return new Action(typeof(FlankAction), $"Flank");
+
             case ESquadDecision.PushSuppressedEnemy:
                 return new Action(typeof(RushEnemyAction), $"{LastActionDecision}");
 

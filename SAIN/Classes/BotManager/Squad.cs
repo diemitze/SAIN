@@ -451,7 +451,8 @@ public class Squad
             {
                 _recheckSquadTime = currentTime + 3f;
 
-                if (TimeThatLeaderDied < currentTime + LEADER_KILL_COOLDOWN)
+                // Was "died < now + cooldown", always true, so the out-of-combat wait never happened.
+                if (TimeThatLeaderDied + LEADER_KILL_COOLDOWN < currentTime)
                 {
                     findSquadLeader();
                 }

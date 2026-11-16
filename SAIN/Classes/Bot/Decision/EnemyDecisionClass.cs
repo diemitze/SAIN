@@ -79,6 +79,19 @@ public class EnemyDecisionClass : BotBase
         }
 #endif
 
+        bool shallStationary = shallUseStationaryWeapon(enemy, canTakeAggressiveAction, out reason);
+#if DEBUG
+        if (SAINPlugin.DebugMode)
+        {
+            DecisionReasons.AppendLine($"2a. Shall Use Stationary: [{shallStationary}, {reason}]");
+        }
+#endif
+        if (shallStationary)
+        {
+            result = ECombatDecision.UseStationaryWeapon;
+            return true;
+        }
+
         bool shallShoot = shallStandAndShoot(enemy, out reason, knownEnemies);
 #if DEBUG
         if (SAINPlugin.DebugMode)
@@ -272,6 +285,100 @@ public class EnemyDecisionClass : BotBase
         reason = "timeForFreeze";
         return true;
     }
+
+    private float _stationaryLingerUntil;
+
+    private bool shallUseStationaryWeapon(Enemy enemy, bool canBeAggressive, out string reason)
+    {
+        if (!SAINPlugin.StationaryEnabled.Value)
+        {
+            reason = "disabled";
+            return false;
+        }
+        var stationary = BotOwner.WeaponManager?.Stationary;
+        if (stationary == null)
+        {
+            reason = "noStationaryData";
+            return false;
+        }
+
+        if (stationary.Taken)
+        {
+            // Vanilla reports a decision while the target is in the gun's arc.
+            if (stationary.GetCurrentDecision().HasValue)
+            {
+                _stationaryLingerUntil = Time.time + SAINPlugin.StationaryLingerTime.Value;
+                reason = "manningStationary";
+                return true;
+            }
+            // Stay trained on the spot for a while so ducking behind cover for a second doesn't clear the gun.
+            if (Time.time < _stationaryLingerUntil)
+            {
+                reason = "lingeringOnStationary";
+                return true;
+            }
+            reason = "leaveStationary";
+            return false;
+        }
+
+        // Keep walking to a gun we already committed to, unless the walk stalls or the enemy closed in.
+        if (Bot.Decision.CurrentCombatDecision == ECombatDecision.UseStationaryWeapon && stationary.CurLink?.Weapon != null)
+        {
+            if (
+                Time.time - _stationaryCommitTime < STATIONARY_MAX_WALK_TIME
+                && enemy.RealDistance >= SAINPlugin.StationaryMinEnemyDistance.Value
+            )
+            {
+                reason = "goingToStationary";
+                return true;
+            }
+            _stationaryRetryAfter = Time.time + STATIONARY_RETRY_COOLDOWN;
+            reason = "gaveUpOnStationary";
+            return false;
+        }
+
+        if (Time.time < _stationaryRetryAfter)
+        {
+            reason = "stationaryCooldown";
+            return false;
+        }
+
+        if (!canBeAggressive)
+        {
+            reason = "notAggressive";
+            return false;
+        }
+        if (enemy.RealDistance < SAINPlugin.StationaryMinEnemyDistance.Value)
+        {
+            reason = "enemyTooClose";
+            return false;
+        }
+
+        if (SAINPlugin.StationaryForceCanUse.Value)
+        {
+            var cover = BotOwner.Settings?.FileSettings?.Cover;
+            if (cover != null)
+            {
+                cover.STATIONARY_CAN_USE = true;
+            }
+        }
+
+        // Vanilla finder: a free, reachable gun with ammo whose arc covers the enemy.
+        var link = stationary.CheckWantTakeStationary(SAINPlugin.StationaryMaxSearchDistance.Value, false, 0f, false);
+        if (link == null)
+        {
+            reason = "noMountAvailable";
+            return false;
+        }
+        _stationaryCommitTime = Time.time;
+        reason = "takeMount";
+        return true;
+    }
+
+    private const float STATIONARY_MAX_WALK_TIME = 25f;
+    private const float STATIONARY_RETRY_COOLDOWN = 20f;
+    private float _stationaryCommitTime;
+    private float _stationaryRetryAfter;
 
     private bool shallThrowGrenade(Enemy enemy, out string reason)
     {
@@ -495,6 +602,13 @@ public class EnemyDecisionClass : BotBase
 
     private bool shallSearch(Enemy enemy, out string reason)
     {
+        if (Bot.Decision.CurrentCombatDecision != ECombatDecision.Search && Bot.Decision.SquadDecisions.SquadPushIsFull(enemy))
+        {
+            reason = "squadOverwatch";
+            DebugShallSearch = false;
+            return false;
+        }
+
         bool shallSearch = Bot.Search.Decider.ShallStartSearch(enemy, out SearchReasonsStruct reasons);
         DebugSearchReasons = reasons;
         DebugShallSearch = shallSearch;
@@ -596,14 +710,15 @@ public class EnemyDecisionClass : BotBase
         get { return CoverSettings.ShiftCoverChangeDecisionTime; }
     }
 
+    // Personality multiplier was defined in presets but never applied upstream.
     private float ShiftCoverTimeSinceSeen
     {
-        get { return CoverSettings.ShiftCoverTimeSinceSeen; }
+        get { return CoverSettings.ShiftCoverTimeSinceSeen * Bot.Info.PersonalitySettings.Cover.ShiftCoverTimeMultiplier; }
     }
 
     private float ShiftCoverTimeSinceEnemyCreated
     {
-        get { return CoverSettings.ShiftCoverTimeSinceEnemyCreated; }
+        get { return CoverSettings.ShiftCoverTimeSinceEnemyCreated * Bot.Info.PersonalitySettings.Cover.ShiftCoverTimeMultiplier; }
     }
 
     private float ShiftCoverNoEnemyResetTime

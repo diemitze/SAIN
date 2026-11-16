@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using SAIN.Helpers;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using Unity.Collections;
 using Unity.Jobs;
@@ -73,6 +74,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
     private JobHandle EnemyPlaceJobHandle;
     private CalcEnemyPlaceJob EnemyPlaceJob;
     private readonly List<EnemyPlace> PlacesToCheck = new();
+    private int _pass;
 
     private IEnumerator EnemyPlaceJobLoop()
     {
@@ -100,9 +102,11 @@ public class EnemyPlaceRaycastJob : BotManagerBase
             }
 
             PlacesToCheck.Clear();
+            _pass++;
+            bool liteScavPass = _pass % LiteScavs.PLACE_JOB_STRIDE == 0;
             foreach (BotComponent bot in bots)
             {
-                if (bot?.BotActive == true)
+                if (bot?.BotActive == true && (liteScavPass || !bot.IsLiteScav || bot.EnemyController.ActiveHumanEnemy))
                 {
                     foreach (Enemy enemy in bot.EnemyController.EnemiesArray)
                     {

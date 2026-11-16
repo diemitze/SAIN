@@ -26,7 +26,17 @@ public class Enemy : BotBase, ISPlayer
                 deltaTime = 0f;
                 return false;
             }
-            deltaTime = currentTime - _nextCheckLookTime;
+            if (LiteScavs.CorrectVisionTiming)
+            {
+                // EFT adds deltaTime to each part's visibility level, so it must be the time since the last check.
+                // The old value was how late this check ran, near zero, which slowed spotting a lot.
+                deltaTime = _lastCheckLookTime > 0f ? Mathf.Min(currentTime - _lastCheckLookTime, MAX_LOOK_DELTA) : FIRST_LOOK_DELTA;
+            }
+            else
+            {
+                deltaTime = currentTime - _nextCheckLookTime;
+            }
+            _lastCheckLookTime = currentTime;
             _nextCheckLookTime = currentTime + LookUpdateInterval();
             return true;
         }
@@ -79,7 +89,17 @@ public class Enemy : BotBase, ISPlayer
         return interval * UnityEngine.Random.Range(0.75f, 1.25f);
     }
 
+    /// <summary>
+    /// Used by lite scavs to tick idle AI enemies less often.
+    /// </summary>
+    public float NextIdleTickTime;
+
     private float _nextCheckLookTime = 0f;
+    private float _lastCheckLookTime = 0f;
+
+    // Longest look interval is 0.25 s +25%; the cap stops a long gap (bot asleep) from granting instant sight.
+    private const float MAX_LOOK_DELTA = 0.35f;
+    private const float FIRST_LOOK_DELTA = 1f / 30f;
     private float _nextCheckLoSTime = 0f;
 
     public Vector3 NavMeshPosition

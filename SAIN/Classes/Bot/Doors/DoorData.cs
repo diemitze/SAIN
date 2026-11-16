@@ -58,8 +58,8 @@ public struct DoorDataStruct(NavMeshDoorLink link)
 
     public void ManualUpdate(Vector3 botPosition)
     {
-        Direction = Link.MidClose - botPosition;
-        //Direction = CenterPoint - from;
+        // MidOpen is the doorway, MidClose is where the open leaf rests.
+        Direction = (Door != null && Door.DoorState == EDoorState.Open ? Link.MidClose : Link.MidOpen) - botPosition;
         DirectionNormal = Direction.normalized;
         CurrentSqrMagnitude = Direction.sqrMagnitude;
     }
