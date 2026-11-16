@@ -15,7 +15,7 @@ public class SAINSoundTypeHandler
         }
 
         SAINSoundType soundType = SAINSoundType.None;
-        var Item = player.HandsController.Item;
+        var Item = player.HandsController?.Item;
         float soundDist = 20f;
 
         if (Item != null)
@@ -47,6 +47,12 @@ public class SAINSoundTypeHandler
                 soundType = SAINSoundType.Reload;
                 soundDist = SAINPlugin.LoadedPreset.GlobalSettings.Hearing.BaseSoundRange_Reload;
             }
+        }
+
+        // Empty hands or an unrecognised grenade sound used to emit a typeless 20 m sound.
+        if (soundType == SAINSoundType.None)
+        {
+            return;
         }
 
         BotManagerComponent.Instance?.BotHearing.PlayAISound(player.ProfileId, soundType, player.Position + Vector3.up, soundDist, 1f);

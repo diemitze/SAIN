@@ -94,6 +94,23 @@ internal class UseStationaryAction(BotOwner bot) : BotAction(bot, nameof(UseStat
         {
             stationary.DropCurWeapon(false, true);
         }
+        else
+        {
+            ReleaseUntakenGun(stationary);
+        }
         base.Stop();
+    }
+
+    /// <summary>
+    /// Vanilla DropCurWeapon does nothing until the gun is Taken, so a bot that stops on the way kept the gun
+    /// reserved (link owner set) and no other bot could use it.
+    /// </summary>
+    public static void ReleaseUntakenGun(BotStationaryWeaponData stationary)
+    {
+        if (stationary != null && !stationary.Taken && stationary.CurLink != null)
+        {
+            stationary.SetCurLink(null);
+            stationary.WantToTake = false;
+        }
     }
 }

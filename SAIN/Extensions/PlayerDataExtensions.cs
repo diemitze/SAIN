@@ -16,6 +16,8 @@ public static class PlayerDataExtensions
     private const float NAVMESH_DISTANCE_ON = 0.35f;
     private const float NAVMESH_DISTANCE_CLOSE = 0.6f;
     private const float NAVMESH_DISTANCE_FAR = 1f;
+    private const float NAVMESH_RESAMPLE_MOVE_SQR = 0.03f * 0.03f;
+    private const float NAVMESH_RESAMPLE_MAX_AGE = 0.5f;
 
     public static PlayerHeadData Update(this PlayerHeadData headData, Vector3 headPosition, Quaternion headRotation, Vector3 headUpVector)
     {
@@ -103,6 +105,22 @@ public static class PlayerDataExtensions
         {
             float delay = isAI ? NAVMESH_CHECK_FREQUENCY_AI : NAVMESH_CHECK_FREQUENCY;
             playerNavData.NextCheckTime = time + delay;
+
+            // Standing still gives the same answer, so reuse it for a while (most AI sample every frame).
+            if (
+                (playerPosition - playerNavData.LastSampledPosition).sqrMagnitude < NAVMESH_RESAMPLE_MOVE_SQR
+                && time - playerNavData.LastSampleTime < NAVMESH_RESAMPLE_MAX_AGE
+            )
+            {
+                if (playerNavData.Status == EPlayerNavMeshDistance.OnNavMesh)
+                {
+                    playerNavData.TimeLastOnNavMesh = time;
+                }
+                playerNavData.IsOnNavMesh = time - playerNavData.TimeLastOnNavMesh < ON_NAVMESH_BUFFER_INTERVAL;
+                return playerNavData;
+            }
+            playerNavData.LastSampledPosition = playerPosition;
+            playerNavData.LastSampleTime = time;
 
             if (NavMesh.SamplePosition(playerPosition, out var hit, NAV_SAMPLE_RANGE, -1))
             {

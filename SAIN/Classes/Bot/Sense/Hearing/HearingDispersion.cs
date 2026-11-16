@@ -54,7 +54,18 @@ public class HearingDispersion(HearingSensor hearingSensor) : BotSubClass<Hearin
         HearingSettings hearingSettings = GlobalSettingsClass.Instance.Hearing;
         finalDispersion = Mathf.Clamp(finalDispersion, 0f, hearingSettings.HEAR_DISPERSION_MAX_DISPERSION);
         //Vector3 randomBox = getRandomizedDirection(finalDispersion, 1f, 0.1f, 1f);
-        if (GetRandomReachablePointAroundPlayer(Sound.HeardPlayerComponent, finalDispersion, 0f, out Vector3 result, 4f, 20))
+        bool liteScav = Bot.IsLiteScav;
+        if (
+            GetRandomReachablePointAroundPlayer(
+                Sound.HeardPlayerComponent,
+                finalDispersion,
+                0f,
+                out Vector3 result,
+                4f,
+                liteScav ? LiteScavs.HEARING_DISPERSION_TRIES : 20,
+                !liteScav
+            )
+        )
         {
 #if DEBUG
             if (Sound.HeardPlayer.IsYourPlayer)
@@ -93,7 +104,8 @@ public class HearingDispersion(HearingSensor hearingSensor) : BotSubClass<Hearin
         float height,
         out Vector3 result,
         float navSampleRange = 2f,
-        int maxTries = 10
+        int maxTries = 10,
+        bool requirePath = true
     )
     {
         PlayerNavData navData = playerComp.Transform.NavData;
@@ -108,6 +120,12 @@ public class HearingDispersion(HearingSensor hearingSensor) : BotSubClass<Hearin
                 Logger.LogDebug($"Failed nav sample [randomDir magnitude: {randomDir.magnitude}] [Radius: {radius}]");
 #endif
                 continue; // No valid point found
+            }
+            // Lite scavs take the navmesh point as is, the path only proves it connects to the heard player.
+            if (!requirePath)
+            {
+                result = hit.position;
+                return true;
             }
             _randomNavMeshPath.ClearCorners();
             if (!NavMesh.CalculatePath(origin, hit.position, -1, _randomNavMeshPath))

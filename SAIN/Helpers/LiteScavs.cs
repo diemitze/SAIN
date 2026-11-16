@@ -17,6 +17,9 @@ public static class LiteScavs
     public const float COVER_QUERY_INTERVAL = 8f;
     public const int COVER_COLLIDERS_PER_FRAME = 1;
 
+    // NavMesh samples per heard sound (others get 20, each with a path calc).
+    public const int HEARING_DISPERSION_TRIES = 5;
+
     // Every Nth pass of the enemy place job.
     public const int PLACE_JOB_STRIDE = 3;
 }

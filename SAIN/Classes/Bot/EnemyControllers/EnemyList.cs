@@ -86,6 +86,10 @@ public class EnemyList(string name) : List<Enemy>
 
     public void AddEnemy(Enemy enemy)
     {
+        if (enemy == null || this.Contains(enemy))
+        {
+            return;
+        }
         this.Add(enemy);
 
         if (this.Count == 1)
@@ -114,7 +118,12 @@ public class EnemyList(string name) : List<Enemy>
             return;
         }
 
-        this.Remove(enemy);
+        // Unsubscribe removes enemies that were never in this list. Counting those dropped Humans to 0
+        // and fired "no humans" while another human was still listed.
+        if (!this.Remove(enemy))
+        {
+            return;
+        }
 
         if (!enemy.IsAI)
         {

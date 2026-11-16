@@ -128,12 +128,13 @@ public class LocationClass : GameWorldBase, IGameWorldClass
                 break;
 
             default:
-                Logger.LogError($"{locationString}");
+                Logger.LogError($"Unknown location id [{locationString}], SAIN treats it as None");
                 Location = ELocation.None;
                 break;
         }
 
-        _foundLocation = Location != ELocation.None;
+        // Once the id is known the answer won't change, so an unknown map stops here instead of erroring every frame.
+        _foundLocation = true;
         return Location;
     }
 

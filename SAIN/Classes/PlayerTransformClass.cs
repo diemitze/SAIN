@@ -37,6 +37,8 @@ public sealed class PlayerTransformClass
         return Quaternion.Euler(x, y, z) * LookDirection;
     }
 
+    private BodyPartCollider _eyeCollider;
+
     public void ManualUpdate(Player player, bool isAI)
     {
         Vector3 playerPosition = player.Position;
@@ -44,11 +46,17 @@ public sealed class PlayerTransformClass
         BifacialTransform headTransform = player.PlayerBones.Head;
         BifacialTransform bodyTransform = player.PlayerBones.Ribcage;
 
-        // zombies don't have eye part
-        EBodyPartColliderType eyePart = player.PlayerBones.BodyPartCollidersDictionary.ContainsKey(EBodyPartColliderType.Eyes)
-            ? EBodyPartColliderType.Eyes
-            : EBodyPartColliderType.HeadCommon;
-        BodyPartCollider eyeCollider = player.PlayerBones.BodyPartCollidersDictionary[eyePart];
+        // Cached, the collider set doesn't change per player. Zombies don't have an eye part.
+        BodyPartCollider eyeCollider = _eyeCollider;
+        if (eyeCollider == null)
+        {
+            var colliders = player.PlayerBones.BodyPartCollidersDictionary;
+            if (!colliders.TryGetValue(EBodyPartColliderType.Eyes, out eyeCollider))
+            {
+                eyeCollider = colliders[EBodyPartColliderType.HeadCommon];
+            }
+            _eyeCollider = eyeCollider;
+        }
 
         Position = playerPosition;
         LookDirection = playerLookDir;

@@ -333,6 +333,7 @@ public class EnemyDecisionClass : BotBase
                 return true;
             }
             _stationaryRetryAfter = Time.time + STATIONARY_RETRY_COOLDOWN;
+            SAIN.Layers.Combat.Solo.UseStationaryAction.ReleaseUntakenGun(stationary);
             reason = "gaveUpOnStationary";
             return false;
         }

@@ -18,6 +18,10 @@ public sealed class PlayerNavData
     public NavMeshHit LastValidHit { get; set; }
 
     public float TimeLastOnNavMesh { get; set; }
+
+    // Lets a player who hasn't moved skip the NavMesh sample.
+    public Vector3 LastSampledPosition { get; set; }
+    public float LastSampleTime { get; set; } = -100f;
     public bool IsOnNavMesh { get; set; }
     public float NextCheckTime { get; set; }
 }
