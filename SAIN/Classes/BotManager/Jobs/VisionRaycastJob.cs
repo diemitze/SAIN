@@ -22,7 +22,7 @@ public class VisionRaycastJob : BotManagerBase
 
     private bool _disposed = false;
     private readonly List<Enemy> _enemies = [];
-    private readonly List<EBodyPartColliderType> _colliderTypes = [];
+    private readonly List<BodyPartCollider> _colliders = [];
     private readonly List<Vector3> _castPoints = [];
 
     public VisionRaycastJob(BotManagerComponent botcontroller)
@@ -41,7 +41,9 @@ public class VisionRaycastJob : BotManagerBase
             HashSet<BotComponent> bots = BotController.BotSpawnController?.SAINBots;
             if (bots != null && bots.Count > 0)
             {
+                long start = SainProfiler.Start();
                 FindEnemies(bots, _enemies);
+                SainProfiler.Stop(SainProfiler.Section.VisionFind, start);
                 int enemyCount = _enemies.Count;
                 if (enemyCount > 0)
                 {
@@ -55,13 +57,22 @@ public class VisionRaycastJob : BotManagerBase
                     NativeArray<RaycastHit> hits = new(totalRaycasts, Allocator.TempJob);
                     NativeArray<RaycastCommand> commands = new(totalRaycasts, Allocator.TempJob);
 
+                    start = SainProfiler.Start();
                     CreateCommands(commands, enemyCount);
                     _handle = RaycastCommand.ScheduleBatch(commands, hits, 32);
+                    SainProfiler.Stop(SainProfiler.Section.VisionCommands, start);
+                    SainProfiler.Count(SainProfiler.Counter.VisionPairs, enemyCount);
+                    SainProfiler.Count(SainProfiler.Counter.VisionRays, totalRaycasts);
 
                     yield return null;
 
+                    start = SainProfiler.Start();
                     _handle.Complete();
+                    SainProfiler.Stop(SainProfiler.Section.VisionWait, start);
+
+                    start = SainProfiler.Start();
                     AnalyzeHits(hits, commands, enemyCount);
+                    SainProfiler.Stop(SainProfiler.Section.VisionAnalyze, start);
 
                     hits.Dispose();
                     commands.Dispose();
@@ -83,11 +94,13 @@ public class VisionRaycastJob : BotManagerBase
             HashSet<BotComponent> botGroup1 = BotController.BotSpawnController.BotGroup1;
             if (botGroup1.Count > 0)
             {
+                long start = SainProfiler.Start();
                 float currentTime = Time.time;
                 foreach (var bot in botGroup1)
                 {
                     bot.Vision.BotLook.UpdateLook(currentTime);
                 }
+                SainProfiler.Stop(SainProfiler.Section.EftLook, start);
             }
             yield return null;
 
@@ -95,11 +108,13 @@ public class VisionRaycastJob : BotManagerBase
             HashSet<BotComponent> botGroup2 = BotController.BotSpawnController.BotGroup2;
             if (botGroup2.Count > 0)
             {
+                long start = SainProfiler.Start();
                 float currentTime = Time.time;
                 foreach (var bot in botGroup2)
                 {
                     bot.Vision.BotLook.UpdateLook(currentTime);
                 }
+                SainProfiler.Stop(SainProfiler.Section.EftLook, start);
             }
             yield return null;
         }
@@ -120,7 +135,7 @@ public class VisionRaycastJob : BotManagerBase
         }
 
         _enemies.Clear();
-        _colliderTypes.Clear();
+        _colliders.Clear();
         _castPoints.Clear();
     }
 
@@ -128,7 +143,7 @@ public class VisionRaycastJob : BotManagerBase
 
     private void CreateCommands(NativeArray<RaycastCommand> raycastCommands, int enemyCount)
     {
-        _colliderTypes.Clear();
+        _colliders.Clear();
         _castPoints.Clear();
 
         int commands = 0;
@@ -150,10 +165,9 @@ public class VisionRaycastJob : BotManagerBase
             {
                 var part = parts[j];
 
-                SAINBodyPartRaycast raycastData = part.GetRaycast();
-                Vector3 castPoint = raycastData.CastPoint;
+                Vector3 castPoint = part.GetCastPoint(out BodyPartCollider collider);
 
-                _colliderTypes.Add(raycastData.ColliderType);
+                _colliders.Add(collider);
                 _castPoints.Add(castPoint);
 
                 Vector3 eyeVec = castPoint - eyePosition;
@@ -177,7 +191,8 @@ public class VisionRaycastJob : BotManagerBase
     {
         float time = Time.time;
         int hits = 0;
-        int colliderTypeCount = 0;
+        int colliderCount = 0;
+        bool drawGizmos = SAINPlugin.LoadedPreset.GlobalSettings.General.Debug.Gizmos.DrawLineOfSightGizmos;
 
         for (int i = 0; i < enemyCount; i++)
         {
@@ -186,27 +201,27 @@ public class VisionRaycastJob : BotManagerBase
             for (int j = 0; j < parts.Length; j++)
             {
                 var part = parts[j];
-                EBodyPartColliderType colliderType = _colliderTypes[colliderTypeCount];
-                Vector3 castPoint = _castPoints[colliderTypeCount];
-                colliderTypeCount++;
+                BodyPartCollider collider = _colliders[colliderCount];
+                Vector3 castPoint = _castPoints[colliderCount];
+                colliderCount++;
 
-                if (SAINPlugin.LoadedPreset.GlobalSettings.General.Debug.Gizmos.DrawLineOfSightGizmos)
+                if (drawGizmos)
                 {
                     var cmd = commands[hits];
                     var hit = raycastHits[hits];
 
                     Vector3 from = cmd.from;
 
-                    if (hit.collider == null)
+                    if (hit.colliderInstanceID == 0)
                     {
                         DebugGizmos.DrawSphere(castPoint, 0.03f, Color.yellow, 0.2f);
                         DebugGizmos.DrawLine(from, castPoint, Color.green, 0.025f, 0.2f);
                     }
                 }
 
-                part.SetLineOfSight(castPoint, colliderType, raycastHits[hits++], ERaycastCheck.LineofSight, time);
-                part.SetLineOfSight(castPoint, colliderType, raycastHits[hits++], ERaycastCheck.Vision, time);
-                part.SetLineOfSight(castPoint, colliderType, raycastHits[hits++], ERaycastCheck.Shoot, time);
+                part.SetLineOfSight(castPoint, collider, raycastHits[hits++], ERaycastCheck.LineofSight, time);
+                part.SetLineOfSight(castPoint, collider, raycastHits[hits++], ERaycastCheck.Vision, time);
+                part.SetLineOfSight(castPoint, collider, raycastHits[hits++], ERaycastCheck.Shoot, time);
             }
         }
     }

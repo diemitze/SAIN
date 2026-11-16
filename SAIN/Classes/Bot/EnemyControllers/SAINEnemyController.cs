@@ -134,6 +134,7 @@ public class SAINEnemyController : BotComponentClassBase
         bool searching = bot.Decision.CurrentCombatDecision == ECombatDecision.Search;
         float forgetEnemyTime = bot.Info.ForgetEnemyTime;
         bool liteScav = bot.IsLiteScav;
+        int ticked = 0;
         foreach (Enemy Enemy in EnemiesArray)
         {
             if (!Enemy.CheckValid())
@@ -141,7 +142,7 @@ public class SAINEnemyController : BotComponentClassBase
                 _invalidIdsToRemove.Add(Enemy.EnemyProfileId);
                 continue;
             }
-            if (Allies.Contains(Enemy.EnemyPlayer))
+            if (IsAlly(Allies, Enemy.EnemyPlayer))
             {
 #if DEBUG
                 if (SAINPlugin.DebugMode)
@@ -172,7 +173,9 @@ public class SAINEnemyController : BotComponentClassBase
                 Enemy.NextIdleTickTime = currentTime + LiteScavs.IDLE_AI_ENEMY_TICK * UnityEngine.Random.Range(0.8f, 1.2f);
             }
             Enemy.TickEnemy(currentTime, forgetEnemyTime, searching);
+            ticked++;
         }
+        SainProfiler.Count(SainProfiler.Counter.EnemyTicks, ticked);
 
         if (_invalidIdsToRemove.Count > 0)
         {
@@ -200,6 +203,21 @@ public class SAINEnemyController : BotComponentClassBase
 #endif
             _allyIdsToRemove.Clear();
         }
+    }
+
+    /// <summary>
+    /// List.Contains goes through Unity's Object.Equals per element. The enemy was just validated as alive, so a reference check is the same answer.
+    /// </summary>
+    private static bool IsAlly(List<IPlayer> allies, Player enemyPlayer)
+    {
+        for (int i = 0; i < allies.Count; i++)
+        {
+            if (ReferenceEquals(allies[i], enemyPlayer))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public Enemy GoalEnemy

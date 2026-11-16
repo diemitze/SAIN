@@ -101,6 +101,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
                 continue;
             }
 
+            long start = SainProfiler.Start();
             PlacesToCheck.Clear();
             _pass++;
             bool liteScavPass = _pass % LiteScavs.PLACE_JOB_STRIDE == 0;
@@ -176,9 +177,11 @@ public class EnemyPlaceRaycastJob : BotManagerBase
             }
 
             RaycastJobHandle = RaycastCommand.ScheduleBatch(_commands, _hits, 32);
+            SainProfiler.Stop(SainProfiler.Section.PlaceJob, start);
 
             yield return null;
 
+            start = SainProfiler.Start();
             var handle = RaycastJobHandle;
             if (!handle.IsCompleted)
             {
@@ -202,7 +205,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
                 {
                     RaycastHit Hit = _hits[i];
                     Place.SetDistances(EnemyPlaceJob.PlaceDistancesToBot[i], EnemyPlaceJob.PlaceDistancesToEnemy[i], Place.PlaceData.Owner);
-                    Place.SetVisibilityOfPlace(Hit.collider == null, Place.PlaceData.Owner);
+                    Place.SetVisibilityOfPlace(Hit.colliderInstanceID == 0, Place.PlaceData.Owner);
                 }
             }
 
@@ -210,6 +213,7 @@ public class EnemyPlaceRaycastJob : BotManagerBase
             EnemyPlaceJob.Dispose();
             _commands.Dispose();
             _hits.Dispose();
+            SainProfiler.Stop(SainProfiler.Section.PlaceJob, start);
         }
     }
 

@@ -107,7 +107,7 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
                 for (int j = Hits.Length - 1; j >= 0; j--)
                 {
                     RaycastHit Hit = Hits[j];
-                    if (Hit.collider != null)
+                    if (Hit.colliderInstanceID != 0)
                     {
                         // Offset the hit point slightly away from the thing it hit to allow easy visibilty checking and simulate "glow"
                         LightPoints.Add(Hit.point + (Hit.normal * 0.05f));
@@ -142,7 +142,7 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
         }
 
         float beamLength = LaserTraceDistance;
-        if (hits.Length > LaserHitIndex && hits[LaserHitIndex].collider != null)
+        if (hits.Length > LaserHitIndex && hits[LaserHitIndex].colliderInstanceID != 0)
         {
             beamLength = Mathf.Min(beamLength, Vector3.Distance(origin, hits[LaserHitIndex].point));
         }
@@ -198,7 +198,7 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
                 bool VisiblePoint = false;
                 foreach (RaycastHit Hit in Hits)
                 {
-                    if (Hit.collider == null)
+                    if (Hit.colliderInstanceID == 0)
                     {
                         VisiblePoint = true;
                         break;

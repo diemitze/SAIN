@@ -124,18 +124,23 @@ public class GameWorldComponent : MonoBehaviour
     public void WorldTick(float deltaTime)
     {
         float currentTime = Time.time;
+        long start = SainProfiler.Start();
         ManualUpdate(currentTime, deltaTime);
         SAINBotController.ManualUpdate(currentTime, deltaTime);
+        SainProfiler.Stop(SainProfiler.Section.WorldTick, start);
+        SAINBotController.ProfilerFrameEnd();
     }
 
     protected void ManualUpdate(float CurrentTime, float DeltaTime)
     {
         if (_activated)
         {
+            long start = SainProfiler.Start();
             ExtractFinder.ManualUpdate(CurrentTime, DeltaTime);
             Doors.ManualUpdate(CurrentTime, DeltaTime);
             Location.ManualUpdate(CurrentTime, DeltaTime);
             findSpawnPointMarkers();
+            SainProfiler.Stop(SainProfiler.Section.WorldMisc, start);
             HashSet<PlayerComponent> players = PlayerTracker?.AlivePlayerArray;
             // Removal never touched this set, so destroyed components piled up in it all raid.
             if (players != null && _nextPurgeTime < CurrentTime)
@@ -145,6 +150,7 @@ public class GameWorldComponent : MonoBehaviour
             }
             if (players != null && players.Count > 0)
             {
+                start = SainProfiler.Start();
                 foreach (PlayerComponent Player in players)
                 {
                     if (Player != null)
@@ -152,8 +158,11 @@ public class GameWorldComponent : MonoBehaviour
                         Player.ManualUpdate(CurrentTime, DeltaTime);
                     }
                 }
+                SainProfiler.Stop(SainProfiler.Section.Players, start);
 
+                start = SainProfiler.Start();
                 TickSoundCaches(players, CurrentTime);
+                SainProfiler.Stop(SainProfiler.Section.SoundCaches, start);
             }
         }
     }

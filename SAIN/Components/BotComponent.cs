@@ -234,6 +234,20 @@ public class BotComponent : BotComponentBase, ISPlayer
 
     private static void TickClassGroup(List<IBotClass> List, float CurrentTime)
     {
+        if (SAIN.Helpers.SainProfiler.Enabled)
+        {
+            for (int i = 0; i < List.Count; i++)
+            {
+                IBotClass botClass = List[i];
+                if (botClass != null)
+                {
+                    long start = SAIN.Helpers.SainProfiler.Start();
+                    botClass.ManualUpdate();
+                    SAIN.Helpers.SainProfiler.StopClass(botClass, start);
+                }
+            }
+            return;
+        }
         for (int i = 0; i < List.Count; i++)
         {
             List[i]?.ManualUpdate();

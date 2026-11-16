@@ -26,22 +26,12 @@ public class EnemyPartDataClass
         get { return CanShoot ? _raycastResults[(int)ERaycastCheck.Shoot].GetSuccessPoint() : null; }
     }
 
-    private readonly Dictionary<EBodyPartColliderType, BodyPartCollider> _colliderDictionary = [];
-
     public EnemyPartDataClass(EBodyPart bodyPart, BifacialTransform transform, List<BodyPartCollider> colliders)
     {
         BodyPart = bodyPart;
         Transform = transform;
         Colliders = colliders;
         _indexMax = colliders.Count - 1;
-
-        foreach (BodyPartCollider collider in colliders)
-        {
-            if (!_colliderDictionary.ContainsKey(collider.BodyPartColliderType))
-            {
-                _colliderDictionary.Add(collider.BodyPartColliderType, collider);
-            }
-        }
     }
 
     public void Update(float currentTime)
@@ -70,21 +60,18 @@ public class EnemyPartDataClass
         }
     }
 
-    public void SetLineOfSight(Vector3 castPoint, EBodyPartColliderType colliderType, RaycastHit raycastHit, ERaycastCheck type, float time)
+    public void SetLineOfSight(Vector3 castPoint, BodyPartCollider collider, RaycastHit raycastHit, ERaycastCheck type, float time)
     {
-        _raycastResults[(int)type].Update(castPoint, _colliderDictionary[colliderType], raycastHit, time);
+        _raycastResults[(int)type].Update(castPoint, collider, raycastHit, time);
     }
 
-    public SAINBodyPartRaycast GetRaycast()
+    /// <summary>
+    /// Next collider of this part in rotation and a random point on it to raycast at.
+    /// </summary>
+    public Vector3 GetCastPoint(out BodyPartCollider collider)
     {
-        BodyPartCollider collider = GetCollider();
-
-        return new SAINBodyPartRaycast
-        {
-            CastPoint = GetCastPoint(collider),
-            PartType = BodyPart,
-            ColliderType = collider.BodyPartColliderType,
-        };
+        collider = GetCollider();
+        return GetCastPoint(collider);
     }
 
     public readonly EBodyPart BodyPart;
@@ -107,20 +94,22 @@ public class EnemyPartDataClass
 
     private Vector3 GetCastPoint(BodyPartCollider collider)
     {
-        float size = GetColliderMinSize(collider);
-        //Logger.LogInfo(size);
+        // Runs for every part of every bot pair, so one null check and the cached transform.
+        Collider unityCollider = collider.Collider;
+        Transform transform = collider.TransformCached;
+        if (transform == null)
+        {
+            transform = collider.transform;
+        }
+        float size = unityCollider != null ? GetColliderMinSize(unityCollider) : 0f;
         Vector3 random = UnityEngine.Random.insideUnitSphere * size;
-        Vector3 result = collider.Collider.ClosestPoint(collider.transform.position + random);
+        Vector3 result = unityCollider.ClosestPoint(transform.position + random);
         return result;
     }
 
-    private float GetColliderMinSize(BodyPartCollider collider)
+    private static float GetColliderMinSize(Collider collider)
     {
-        if (collider.Collider == null)
-        {
-            return 0f;
-        }
-        Vector3 bounds = collider.Collider.bounds.size;
+        Vector3 bounds = collider.bounds.size;
         float lowest = bounds.x;
         if (bounds.y < lowest)
         {

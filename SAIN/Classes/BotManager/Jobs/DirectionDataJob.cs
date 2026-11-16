@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using SAIN.Components.PlayerComponentSpace;
 using SAIN.Extensions;
+using SAIN.Helpers;
 using SAIN.Models.PlayerData;
 using Unity.Collections;
 using Unity.Jobs;
@@ -112,6 +113,7 @@ public class DirectionDataJob : BotManagerBase
                 continue;
             }
 
+            long start = SainProfiler.Start();
             _pass++;
             bool liteScavPass = _pass % 3 == 0;
             foreach (PlayerComponent playerComp in players)
@@ -137,9 +139,11 @@ public class DirectionDataJob : BotManagerBase
 
                 // schedule job and wait for next frame to read data
                 _PlayerTickJobHandle = _PlayerTickJob.Schedule(jobCount, new JobHandle());
+                SainProfiler.Stop(SainProfiler.Section.DirectionJob, start);
 
                 yield return null;
 
+                start = SainProfiler.Start();
                 var handle = _PlayerTickJobHandle;
                 if (!handle.IsCompleted)
                 {
@@ -157,6 +161,7 @@ public class DirectionDataJob : BotManagerBase
                 _PlayerTickJob.Dispose();
                 _playerTickData.Clear();
             }
+            SainProfiler.Stop(SainProfiler.Section.DirectionJob, start);
             yield return null;
         }
     }

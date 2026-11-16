@@ -94,6 +94,25 @@ public class Enemy : BotBase, ISPlayer
     /// </summary>
     public float NextIdleTickTime;
 
+    /// <summary>
+    /// EFT's per part sight state for this enemy. The dictionary is filled once in the EnemyInfo constructor.
+    /// </summary>
+    public EnemyPartVision[] EftPartVisions
+    {
+        get
+        {
+            if (_eftPartVisions == null)
+            {
+                var source = EnemyInfo._allPartsVision;
+                _eftPartVisions = new EnemyPartVision[source.Count];
+                source.Values.CopyTo(_eftPartVisions, 0);
+            }
+            return _eftPartVisions;
+        }
+    }
+
+    private EnemyPartVision[] _eftPartVisions;
+
     private float _nextCheckLookTime = 0f;
     private float _lastCheckLookTime = 0f;
 
@@ -615,10 +634,11 @@ public class Enemy : BotBase, ISPlayer
 
     private void UpdateDistAndDirection()
     {
-        var data = EnemyPlayerData.DistanceData;
+        // Fetch once, each DistanceData getter copies the wrapper struct again.
+        var data = EnemyPlayerData.DistanceData.Data.MainDirectionData;
         RealDistance = data.Distance;
         EnemyDirection = data.Direction;
-        EnemyDirectionNormal = data.DirectionNormal;
+        EnemyDirectionNormal = data.DirectionNormalized;
         try
         {
             EnemyInfo.Direction = EnemyDirection;

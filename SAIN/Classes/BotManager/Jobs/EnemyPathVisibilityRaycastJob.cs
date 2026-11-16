@@ -236,7 +236,7 @@ public class EnemyPathVisibilityRaycastJob : SainJobTemplate, IDisposable
                 for (int j = hits.Length - 1; j >= 0; j--)
                 {
                     BotVisiblePathNode node = visibleNodes[j];
-                    if (hits[j].collider == null)
+                    if (hits[j].colliderInstanceID == 0)
                     {
                         enemy.SetLastVisiblePathPoint(node);
                         PointFound = true;

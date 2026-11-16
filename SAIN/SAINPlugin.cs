@@ -124,6 +124,24 @@ public class SAINPlugin : BaseUnityPlugin
         LiteScavs.Enabled = LiteScavsEnabled.Value;
         LiteScavsEnabled.SettingChanged += (_, _) => LiteScavs.Enabled = LiteScavsEnabled.Value;
 
+        SkipIdleLooks = Config.Bind(
+            perf,
+            "Skip Idle Sight Checks",
+            true,
+            "EFT's sight check for an enemy a bot has no line of sight to and no sight built up on changes nothing, so it is skipped. No behaviour change, the option is only here to compare"
+        );
+        SainProfiler.SkipIdleLooks = SkipIdleLooks.Value;
+        SkipIdleLooks.SettingChanged += (_, _) => SainProfiler.SkipIdleLooks = SkipIdleLooks.Value;
+
+        ProfilerEnabled = Config.Bind(
+            perf,
+            "Log Performance Breakdown",
+            false,
+            "Every 10 seconds in raid, writes to the BepInEx log how many ms per frame each part of SAIN takes. Only does anything on the raid host (the headless when you play through one)"
+        );
+        SainProfiler.Enabled = ProfilerEnabled.Value;
+        ProfilerEnabled.SettingChanged += (_, _) => SainProfiler.Enabled = ProfilerEnabled.Value;
+
         CorrectVisionTiming = Config.Bind(
             "Fixes",
             "Correct Vision Timing",
@@ -137,6 +155,8 @@ public class SAINPlugin : BaseUnityPlugin
     public static ConfigEntry<bool> CorrectVisionTiming { get; private set; }
 
     public static ConfigEntry<bool> LiteScavsEnabled { get; private set; }
+    public static ConfigEntry<bool> SkipIdleLooks { get; private set; }
+    public static ConfigEntry<bool> ProfilerEnabled { get; private set; }
 
     public static ConfigEntry<bool> StationaryEnabled { get; private set; }
     public static ConfigEntry<bool> StationaryForceCanUse { get; private set; }

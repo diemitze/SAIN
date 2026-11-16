@@ -16,7 +16,8 @@ public class RaycastResult
         TimeLastChecked = time;
         LastRaycastHit = raycastHit;
 
-        if (raycastHit.collider == null)
+        // The instance id is a plain field, .collider is a native object lookup per ray.
+        if (raycastHit.colliderInstanceID == 0)
         {
             LastSuccessBodyPart = bodyPartCollider;
             _lastSuccessLocalPoint = bodyPartCollider.transform.InverseTransformPoint(castPoint);

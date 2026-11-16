@@ -6,6 +6,7 @@ using EFT.EnvironmentEffect;
 using SAIN.BotController.Classes;
 using SAIN.Components.BotController;
 using SAIN.Components.BotControllerSpace.Classes;
+using SAIN.Helpers;
 using UnityEngine;
 
 namespace SAIN.Components;
@@ -92,12 +93,15 @@ public class BotManagerComponent : MonoBehaviour
 
     public void ManualUpdate(float currentTime, float deltaTime)
     {
+        long start = SainProfiler.Start();
         BotSpawnController.ManualUpdate(currentTime, deltaTime);
         BotExtractManager.Update(currentTime, deltaTime);
         TimeVision.Update(currentTime, deltaTime);
         WeatherVision.Update(currentTime, deltaTime);
         BotSquads.Update(currentTime, deltaTime);
+        SainProfiler.Stop(SainProfiler.Section.ManagerMisc, start);
 
+        start = SainProfiler.Start();
         HashSet<BotComponent> BotsArray = BotSpawnController.SAINBots;
         foreach (BotComponent BotComponent in BotsArray)
         {
@@ -106,6 +110,33 @@ public class BotManagerComponent : MonoBehaviour
                 BotComponent.ManualUpdate(currentTime, deltaTime);
             }
         }
+        SainProfiler.Stop(SainProfiler.Section.Bots, start);
+    }
+
+    public void ProfilerFrameEnd()
+    {
+        if (!SainProfiler.Enabled)
+        {
+            SainProfiler.FrameEnd(0, 0, 0);
+            return;
+        }
+        int bots = 0;
+        int active = 0;
+        int pairs = 0;
+        foreach (BotComponent bot in BotSpawnController.SAINBots)
+        {
+            if (bot == null)
+            {
+                continue;
+            }
+            bots++;
+            if (bot.BotActive && !bot.BotInStandBy)
+            {
+                active++;
+            }
+            pairs += bot.EnemyController.EnemiesArray.Count;
+        }
+        SainProfiler.FrameEnd(bots, active, pairs);
     }
 
     public void Dispose()

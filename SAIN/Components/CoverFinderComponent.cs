@@ -122,6 +122,7 @@ public class CoverFinderComponent : BotComponentBase
         WaitForSeconds liteWait = new(LiteScavs.COVER_SCAN_INTERVAL);
         while (Bot != null)
         {
+            long profilerStart = SainProfiler.Start();
             bool liteScav = Bot.IsLiteScav;
             bool lite = liteScav || PerformanceMode;
             Enemy enemy = Bot.EnemyController.GoalEnemy;
@@ -237,7 +238,9 @@ public class CoverFinderComponent : BotComponentBase
 
                     if (didWork)
                     {
+                        SainProfiler.Stop(SainProfiler.Section.CoverFinder, profilerStart);
                         yield return null;
+                        profilerStart = SainProfiler.Start();
                     }
                 }
                 sort(_scanPoints.Count, _scanPoints);
@@ -248,6 +251,7 @@ public class CoverFinderComponent : BotComponentBase
 #endif
             }
             CurrentStatus = ECoverFinderStatus.None;
+            SainProfiler.Stop(SainProfiler.Section.CoverFinder, profilerStart);
             yield return lite ? liteWait : wait;
         }
     }
