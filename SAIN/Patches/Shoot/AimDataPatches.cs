@@ -423,6 +423,60 @@ public class SmoothTurnPatch : ModulePatch
     }
 }
 
+/// <summary>
+/// Vanilla multiplies speed by Time.deltaTime, so BOT_MOVE_IF_DELTA = 0.01 (scavs) stops counting walking as
+/// moving above ~50 FPS and moving scavs aim like they stand still. Use a fixed reference step instead.
+/// </summary>
+public static class BotMoveDeltaFix
+{
+    private const float REFERENCE_STEP = 1f / 40f;
+
+    public static bool Apply(float speed, ref float lastFrameMoveDelta, ref bool lastFrameMove, float moveIfDelta)
+    {
+        lastFrameMoveDelta = Mathf.Lerp(speed * REFERENCE_STEP, lastFrameMoveDelta, 0.1f);
+        lastFrameMove = lastFrameMoveDelta > moveIfDelta;
+        return false;
+    }
+}
+
+public class BotAimingMovePatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(BotAimingData), nameof(BotAimingData.Move));
+    }
+
+    [PatchPrefix]
+    public static bool Patch(BotAimingData __instance, float speed)
+    {
+        return BotMoveDeltaFix.Apply(
+            speed,
+            ref __instance._lastFrameMoveDelta,
+            ref __instance._lastFrameMove,
+            __instance.AimingSettings.BOT_MOVE_IF_DELTA
+        );
+    }
+}
+
+public class UnderbarrelAimingMovePatch : ModulePatch
+{
+    protected override MethodBase GetTargetMethod()
+    {
+        return AccessTools.Method(typeof(UnderbarrelLauncherBotAiming), nameof(UnderbarrelLauncherBotAiming.Move));
+    }
+
+    [PatchPrefix]
+    public static bool Patch(UnderbarrelLauncherBotAiming __instance, float speed)
+    {
+        return BotMoveDeltaFix.Apply(
+            speed,
+            ref __instance._lastFrameMoveDelta,
+            ref __instance._lastFrameMove,
+            __instance.AimingSettings.BOT_MOVE_IF_DELTA
+        );
+    }
+}
+
 public class BotSteeringPitchLimitPatch : ModulePatch
 {
     protected override MethodBase GetTargetMethod()

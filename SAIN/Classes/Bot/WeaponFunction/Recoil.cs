@@ -53,10 +53,12 @@ public class Recoil(BotComponent sain) : BotBase(sain)
     {
         if (!_recoilFinished)
         {
-            float decayTime = Time.fixedDeltaTime * _recoilDecayCoef;
-            _currentRecoilHorizAngle = Mathf.LerpAngle(0, _currentRecoilHorizAngle, 1f - decayTime);
-            _currentRecoilVertAngle = Mathf.LerpAngle(0, _currentRecoilVertAngle, 1f - decayTime);
-            if (_currentRecoilHorizAngle <= 0.001f && _currentRecoilVertAngle < 0.001f)
+            // Retention was tuned per fixed step but this runs once per frame, so scale it by elapsed time.
+            float stepRetention = Mathf.Clamp(1f - Time.fixedDeltaTime * _recoilDecayCoef, 0f, 1f);
+            float retention = Mathf.Pow(stepRetention, Mathf.Clamp(Time.deltaTime, 0f, 0.1f) / Time.fixedDeltaTime);
+            _currentRecoilHorizAngle = Mathf.LerpAngle(0, _currentRecoilHorizAngle, retention);
+            _currentRecoilVertAngle = Mathf.LerpAngle(0, _currentRecoilVertAngle, retention);
+            if (Mathf.Abs(_currentRecoilHorizAngle) <= 0.001f && Mathf.Abs(_currentRecoilVertAngle) < 0.001f)
             {
                 _recoilFinished = true;
                 _currentRecoilHorizAngle = 0f;

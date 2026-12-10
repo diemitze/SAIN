@@ -21,7 +21,7 @@ public class PoseClass : BotBase
         }
         if (Bot.SAINLayersActive && Bot.HasEnemy)
         {
-            float deltaTime = Time.fixedDeltaTime;
+            float deltaTime = Time.deltaTime;
             if (_stopSprintAndPoseChangeTime > Time.time)
             {
                 PoseValue.Set(1);

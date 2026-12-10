@@ -17,7 +17,7 @@ public class VisionRaycastJob : BotManagerBase
     private static readonly QueryParameters _shootParams = new(LayersMaskController.HighPolyWithTerrainMaskAI);
 
     private const float VISION_UPDATE_INTERVAL = 1f / 30f;
-    private const float VISION_JOB_INTERVAL = 1f / 30f;
+    private const float VISION_JOB_INTERVAL = 1f / 20f;
     private const int RAYCAST_CHECKS = 3;
 
     private bool _disposed = false;
@@ -38,6 +38,7 @@ public class VisionRaycastJob : BotManagerBase
         yield return wait;
         while (BotController != null && !_disposed)
         {
+            float cycleStart = Time.time;
             HashSet<BotComponent> bots = BotController.BotSpawnController?.SAINBots;
             if (bots != null && bots.Count > 0)
             {
@@ -79,7 +80,11 @@ public class VisionRaycastJob : BotManagerBase
                 }
             }
 
-            yield return wait;
+            // Wait out the rest of a fixed cycle so the sweep rate doesn't follow FPS.
+            while (Time.time - cycleStart < VISION_JOB_INTERVAL)
+            {
+                yield return null;
+            }
         }
     }
 

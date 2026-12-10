@@ -115,13 +115,19 @@ public static class PredictiveLookSmoothing
             );
         }
 
-        // Scale smoothing factor by delta time and convergence boost
-        var adaptiveFactor = config.SmoothingFactor * convergenceMultiplier;
+        var perFrameFactor = Mathf.Clamp01(config.SmoothingFactor * convergenceMultiplier);
+        if (!FpsIndependentTurning)
+        {
+            return perFrameFactor;
+        }
 
-        return adaptiveFactor;
-        // Ensure we don't overshoot with large delta times
-        //return Mathf.Clamp01(adaptiveFactor * (deltaTime * 60f)); // Normalize for 60 FPS baseline
+        // The preset values are a per-frame Slerp factor tuned at 60 FPS. Without this, 120+ FPS turns twice as fast.
+        float frames = Mathf.Clamp(deltaTime, 0f, 0.1f) * REFERENCE_FPS;
+        return perFrameFactor >= 1f ? 1f : 1f - Mathf.Pow(1f - perFrameFactor, frames);
     }
+
+    public static bool FpsIndependentTurning = true;
+    private const float REFERENCE_FPS = 60f;
 
     private static Vector3 SmoothTowardsTarget(Vector3 current, Vector3 target, float smoothingFactor, SmoothTurnConfig config)
     {
