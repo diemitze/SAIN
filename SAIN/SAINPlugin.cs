@@ -150,7 +150,30 @@ public class SAINPlugin : BaseUnityPlugin
         );
         LiteScavs.CorrectVisionTiming = CorrectVisionTiming.Value;
         CorrectVisionTiming.SettingChanged += (_, _) => LiteScavs.CorrectVisionTiming = CorrectVisionTiming.Value;
+
+        const string cover = "Cover";
+        CoverMinHoldTime = Config.Bind(
+            cover,
+            "Minimum Time In Cover",
+            8f,
+            new ConfigDescription(
+                "Seconds a bot stays in a cover spot before it will drop it just because you moved. Spotted or hit still makes it leave. 0 = old behaviour",
+                new AcceptableValueRange<float>(0f, 30f)
+            )
+        );
+        CoverMinRunDistance = Config.Bind(
+            cover,
+            "Minimum Distance To Sprint To Cover",
+            15f,
+            new ConfigDescription(
+                "Bots walk to cover closer than this instead of sprinting, so short repositions are quiet. 0 = old behaviour",
+                new AcceptableValueRange<float>(0f, 60f)
+            )
+        );
     }
+
+    public static ConfigEntry<float> CoverMinHoldTime { get; private set; }
+    public static ConfigEntry<float> CoverMinRunDistance { get; private set; }
 
     public static ConfigEntry<bool> CorrectVisionTiming { get; private set; }
 

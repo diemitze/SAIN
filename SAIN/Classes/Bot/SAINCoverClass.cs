@@ -111,7 +111,7 @@ public class SAINCoverClass : BotComponentClassBase
             && _recentCoverExpireTime > Time.time
             && !recent.Spotted
             && _coverPoints.Contains(recent)
-            && Bot.Mover.GoToCoverPoint(recent, _shallSprint, ESprintUrgency.High)
+            && Bot.Mover.GoToCoverPoint(recent, ShallSprintTo(recent), ESprintUrgency.High)
         )
         {
             return recent;
@@ -121,7 +121,7 @@ public class SAINCoverClass : BotComponentClassBase
         for (int i = 0; i < _coverPoints.Count; i++)
         {
             CoverPoint coverPoint = _coverPoints[i];
-            if (Bot.Mover.GoToCoverPoint(coverPoint, _shallSprint, ESprintUrgency.High))
+            if (Bot.Mover.GoToCoverPoint(coverPoint, ShallSprintTo(coverPoint), ESprintUrgency.High))
             {
                 return coverPoint;
             }
@@ -182,6 +182,13 @@ public class SAINCoverClass : BotComponentClassBase
         }
         if (_startRunCoverTimer < Time.time)
         {
+            // Short hops stay a walk, sprinting every reposition is loud and looks twitchy.
+            float pathLength = CoverPoint_MovingTo?.PathData.PathLength ?? float.MaxValue;
+            if (pathLength < SAINPlugin.CoverMinRunDistance.Value)
+            {
+                reason = "coverTooClose";
+                return false;
+            }
             reason = "timeToRun";
             return true;
         }
@@ -219,6 +226,13 @@ public class SAINCoverClass : BotComponentClassBase
                 SetCoverSeekingState(ECoverSeekingState.HoldInCover);
                 return;
             }
+            // The enemy's last known spot moves a lot, which flags good cover as bad and sends the bot running to the next one.
+            if (ShallKeepBadCover())
+            {
+                _shallSprint = false;
+                SetCoverSeekingState(ECoverSeekingState.HoldInCover);
+                return;
+            }
             CoverInUse = null;
         }
 
@@ -239,6 +253,7 @@ public class SAINCoverClass : BotComponentClassBase
             if (straightStatus == CoverStatus.InCover || pathStatus == CoverStatus.InCover)
             {
                 CoverInUse = CoverPoint_MovingTo;
+                _coverInUseSince = Time.time;
                 CoverPoint_MovingTo = null;
                 _shallSprint = false;
                 SetCoverSeekingState(ECoverSeekingState.HoldInCover);
@@ -271,6 +286,23 @@ public class SAINCoverClass : BotComponentClassBase
                 SetCoverSeekingState(ECoverSeekingState.MoveTo);
             }
         }
+    }
+
+    private bool ShallSprintTo(CoverPoint point)
+    {
+        return _shallSprint && point.PathData.PathLength >= SAINPlugin.CoverMinRunDistance.Value;
+    }
+
+    private float _coverInUseSince;
+
+    private bool ShallKeepBadCover()
+    {
+        float minHold = SAINPlugin.CoverMinHoldTime.Value;
+        if (minHold <= 0f || Time.time - _coverInUseSince > minHold)
+        {
+            return false;
+        }
+        return !CoverInUse.Spotted && TimeSinceLastHitInCover > 3f;
     }
 
     private float GetInterval()
