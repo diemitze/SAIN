@@ -1,5 +1,6 @@
 ﻿using EFT;
 using SAIN.Preset;
+using SAIN.Preset.Shared.Enums;
 using SAIN.SAINComponent.Classes.EnemyClasses;
 using UnityEngine;
 
@@ -178,7 +179,8 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
                 reason = "enemyVisible";
                 return false;
             }
-            if (enemy.TimeSinceSeen < _timeSinceSeenBeforeThrow)
+            // TimeSinceSeen is -1 for an enemy only heard, which used to block throwing at heard-only targets.
+            if (enemy.Seen && enemy.TimeSinceSeen < _timeSinceSeenBeforeThrow)
             {
                 reason = "enemySeenRecent";
                 return false;
@@ -229,8 +231,37 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
                 return true;
             }
         }
-        return false;
+        return TryClearSearchTarget(enemy);
     }
+
+    // While pushing a spot, lob one in first so the bot isn't walking in blind.
+    private bool TryClearSearchTarget(Enemy enemy)
+    {
+        if (!_clearBeforeEntry || Bot.Decision.CurrentCombatDecision != ECombatDecision.Search)
+        {
+            return false;
+        }
+        EnemyPlace target = Bot.Search.PathFinder.TargetPlace;
+        if (target == null || target.HasArrivedPersonal)
+        {
+            return false;
+        }
+        float distance = target.DistanceToBot;
+        if (distance < _minEnemyDistToThrow || distance > CLEAR_MAX_DISTANCE)
+        {
+            return false;
+        }
+        Vector3 pos = target.Position;
+        if (!CheckFriendlyDistances(pos))
+        {
+            return false;
+        }
+        var angles = Bot.Memory.Location.IsIndoors ? _indoorAngles : _outdoorAngles;
+        return TryThrowToPos(pos, "SearchTarget", distance, angles);
+    }
+
+    private const float CLEAR_MAX_DISTANCE = 22f;
+    private bool _clearBeforeEntry = true;
 
     private bool CheckCanThrowBlindCorner(Enemy enemy, Vector3 lastKnownPos)
     {
@@ -265,8 +296,44 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
         float heightJitter = GetHeightJitter(distance);
         Vector3 targetPos = Randomize(pos, throwDir, dispersion) + Vector3.up * heightJitter;
 
-        return CanThrowAGrenade(weaponRoot, targetPos, possibleAngles);
+        if (CanThrowAGrenade(weaponRoot, targetPos, possibleAngles))
+        {
+            return true;
+        }
+        return TryFallbackTargets(weaponRoot, pos, possibleAngles);
     }
+
+    // The exact spot is blocked by a door frame or clutter, so land one nearby in the same open space.
+    private bool TryFallbackTargets(Vector3 weaponRoot, Vector3 pos, AIGreandeAng[] possibleAngles)
+    {
+        if (!_fallbackTargets)
+        {
+            return false;
+        }
+        for (int i = 0; i < FALLBACK_TRIES; i++)
+        {
+            Vector2 circle = Random.insideUnitCircle.normalized * Random.Range(1.5f, FALLBACK_RADIUS);
+            Vector3 candidate = pos + new Vector3(circle.x, 0f, circle.y);
+            if (!UnityEngine.AI.NavMesh.SamplePosition(candidate, out var hit, 1.5f, -1) || Mathf.Abs(hit.position.y - pos.y) > 1f)
+            {
+                continue;
+            }
+            Vector3 up = Vector3.up * 0.5f;
+            if (Physics.Linecast(pos + up, hit.position + up, LayersMaskController.HighPolyWithTerrainMask))
+            {
+                continue;
+            }
+            if (CanThrowAGrenade(weaponRoot, hit.position + Vector3.up * _checkThrowPos_HeightOffset, possibleAngles))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private const int FALLBACK_TRIES = 5;
+    private const float FALLBACK_RADIUS = 3.5f;
+    private bool _fallbackTargets = true;
 
     private float GetThrowDispersion(float range)
     {
@@ -360,12 +427,16 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
 
         int validCount = 0;
 
+        // The bot crouches to throw, so check the arc from where the grenade really leaves.
+        Vector3 releaseFrom = GrenadeSafety.CrouchedOrigin(from, Player.PoseLevel);
+        var grenades = BotOwner.WeaponManager.Grenades;
+
         for (int i = 0; i < possibleAngles.Length; i++)
         {
             AIGreandeAng angle = possibleAngles[i];
-            AIGreanageThrowData data = AIGrenadeHelper.CanThrowGrenade2(from, target, _maxPower * 0.9f, angle, -1f, _minThrowDistPercent);
+            AIGreanageThrowData data = AIGrenadeHelper.CanThrowGrenade2(releaseFrom, target, _maxPower * 0.9f, angle, -1f, _minThrowDistPercent);
 
-            if (data.CanThrow)
+            if (data.CanThrow && IsSafeThrow(data, from, releaseFrom, grenades))
             {
                 _validThrowsBuffer[validCount] = data;
                 validCount++;
@@ -403,6 +474,27 @@ public class GrenadeThrowDecider : BotSubClass<BotGrenadeManager>, IBotDecisionC
         BotOwner.WeaponManager.Grenades.SetThrowData(_validThrowsBuffer[chosenIndex]);
         return true;
     }
+
+    private bool IsSafeThrow(AIGreanageThrowData data, Vector3 standingFrom, Vector3 releaseFrom, BotGrenadeController grenades)
+    {
+        if (!_safeThrows)
+        {
+            return true;
+        }
+        // The offset EFT adds to the direction is not part of its own check.
+        Vector3 offset = grenades.PrecisionOffset;
+        if (!GrenadeSafety.ClearInFront(releaseFrom, data.Direction, offset) || !GrenadeSafety.ClearInFront(standingFrom, data.Direction, offset))
+        {
+            grenades.NextThrowNoOffset();
+            if (!GrenadeSafety.ClearInFront(releaseFrom, data.Direction, Vector3.zero) || !GrenadeSafety.ClearInFront(standingFrom, data.Direction, Vector3.zero))
+            {
+                return false;
+            }
+        }
+        return GrenadeSafety.CalibrateAndCheck(data, releaseFrom, grenades.PrecisionOffset, Bot.Position);
+    }
+
+    private bool _safeThrows = true;
 
     private bool CheckFriendlyDistances(Vector3 target)
     {

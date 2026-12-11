@@ -1,4 +1,4 @@
-using EFT;
+﻿using EFT;
 using SAIN.Components;
 using SAIN.Preset.Shared.GlobalSettings;
 using SAIN.Preset.Shared.GlobalSettings.Categories.Look.VisionSpeed;
@@ -10,12 +10,15 @@ public static class EnemyGainSightClass
 {
     public static float GetGainSightModifier(Enemy enemy)
     {
-        return CalcModifier(enemy) * CalcRepeatSeenCoef(enemy.KnownPlaces);
+        return CalcModifier(enemy) * CalcRepeatSeenCoef(enemy);
     }
 
     private const float UNDER_FIRE_FROM_ME_COEF = 0.5f;
 
-    private const float DIST_SEEN_MIN_COEF = 0.01f;
+    private const float DIST_SEEN_MIN_COEF = 0.35f;
+    private const float SEEN_BOOST_FULL_SEC = 2f;
+    private const float SEEN_BOOST_FADE_SEC = 6f;
+    private const float LIMBS_ONLY_COEF = 2f;
     private const float DIST_SEEN_MIN_DIST = 1f;
     private const float DIST_SEEN_MAX_DIST = 25f;
 
@@ -196,15 +199,20 @@ public static class EnemyGainSightClass
         return result;
     }
 
-    private static float CalcRepeatSeenCoef(EnemyKnownPlaces places)
+    private static float CalcRepeatSeenCoef(Enemy enemy)
     {
+        EnemyKnownPlaces places = enemy.KnownPlaces;
         EnemyPlace lastSeen = places.LastSeenPlace;
         float result = 1f;
         if (lastSeen != null)
         {
+            // The boost is for a target that never left. It fades so a re-peek later isn't an instant spot.
+            float sinceSeen = enemy.Vision.TimeSinceSeen;
+            float fade = sinceSeen <= SEEN_BOOST_FULL_SEC ? 0f : Mathf.Clamp01((sinceSeen - SEEN_BOOST_FULL_SEC) / SEEN_BOOST_FADE_SEC);
+            float minCoef = Mathf.Lerp(DIST_SEEN_MIN_COEF, 1f, fade);
             result *= CalcVisionSpeedPositional(
                 lastSeen.DistanceToEnemyRealPosition,
-                DIST_SEEN_MIN_COEF,
+                minCoef,
                 DIST_SEEN_MIN_DIST,
                 DIST_SEEN_MAX_DIST,
                 SeenSpeedCheck.Vision
@@ -423,6 +431,10 @@ public static class EnemyGainSightClass
         {
             return 1f;
         }
+        if (!AnyCorePartSeen(Enemy))
+        {
+            return LIMBS_ONLY_COEF;
+        }
         if (Enemy.RealDistance < PARTS_VISIBLE_MIN_DIST)
         {
             return 1f;
@@ -446,6 +458,21 @@ public static class EnemyGainSightClass
         }
         float result = Mathf.Lerp(max, min, partRatio);
         return result;
+    }
+
+    private static bool AnyCorePartSeen(Enemy enemy)
+    {
+        var parts = enemy.Vision.EnemyParts.Parts;
+        foreach (var kvp in parts)
+        {
+            EBodyPart type = kvp.Key;
+            if ((type == EBodyPart.Head || type == EBodyPart.Chest || type == EBodyPart.Stomach) && kvp.Value.CanBeSeen)
+            {
+                return true;
+            }
+        }
+        // Nothing seen at all is not a limbs-only case.
+        return !enemy.Vision.EnemyParts.CanBeSeen;
     }
 
     private static float GetRatioPartsVisible(out int visibleCount, Enemy Enemy)

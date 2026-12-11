@@ -60,6 +60,42 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
             Bot.Steering.LookToLastKnownEnemyPosition(enemy);
         }
         checkSetLean();
+        checkBaitTalk(enemy);
+    }
+
+    private readonly PeekPlanner _peek = new();
+    private float _nextBaitTalkTime;
+
+    // A squadmate is circling the same target, so draw its attention here.
+    private bool IsBaiting(Enemy enemy)
+    {
+        if (enemy == null || !Bot.Squad.BotInGroup || Bot.Squad.Members == null)
+        {
+            return false;
+        }
+        string enemyId = enemy.EnemyPlayer.ProfileId;
+        foreach (var member in Bot.Squad.Members.Values)
+        {
+            if (member == null || member.ProfileId == Bot.ProfileId || member.BotOwner?.IsDead != false)
+            {
+                continue;
+            }
+            if (member.Decision.CurrentSquadDecision == ESquadDecision.Surround && member.GoalEnemy?.EnemyPlayer.ProfileId == enemyId)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void checkBaitTalk(Enemy enemy)
+    {
+        if (_nextBaitTalkTime > Time.time || !IsBaiting(enemy))
+        {
+            return;
+        }
+        _nextBaitTalkTime = Time.time + Random.Range(5f, 9f);
+        Bot.Talk.Say(Random.value < 0.5f ? EPhraseTrigger.OnFight : EPhraseTrigger.Covering, null, true);
     }
 
     private void checkSetLean()
@@ -97,16 +133,34 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
             case LeanSetting.Left:
             case LeanSetting.Right:
                 newLean = LeanSetting.None;
-                ChangeLeanTimer = Time.time + Random.Range(0.75f, 4f);
+                if (_peek.FakeStage == 1)
+                {
+                    _fakeSide = CurrentLean;
+                }
+                ChangeLeanTimer = Time.time + _peek.RestTime(IsBaiting(Bot.GoalEnemy));
+                if (_peek.FakeStage == 1)
+                {
+                    _peek.FakeStage = 2;
+                }
                 break;
 
             default:
+                if (_peek.FakeStage == 2 && _fakeSide != LeanSetting.None)
+                {
+                    newLean = _fakeSide;
+                    _fakeSide = LeanSetting.None;
+                    ChangeLeanTimer = Time.time + _peek.LeanTime();
+                    _peek.FakeStage = 0;
+                    break;
+                }
                 newLean = Bot.Mover.Lean.FindLeanFromBlindCornerAngle(Bot.GoalEnemy);
-                //if (newLean == LeanSetting.None)
-                //{
-                //    newLean = EFTMath.RandomBool() ? LeanSetting.Left : LeanSetting.Right;
-                //}
-                ChangeLeanTimer = Time.time + Random.Range(0.5f, 2f);
+                if (newLean == LeanSetting.None)
+                {
+                    ChangeLeanTimer = Time.time + Random.Range(0.5f, 2f);
+                    break;
+                }
+                _peek.Choose(IsBaiting(Bot.GoalEnemy));
+                ChangeLeanTimer = Time.time + _peek.LeanTime();
                 break;
         }
 
@@ -158,6 +212,7 @@ internal class SeekCoverAction(BotOwner bot) : BotAction(bot, nameof(SeekCoverAc
     }
 
     private LeanSetting CurrentLean;
+    private LeanSetting _fakeSide;
     private float ChangeLeanTimer;
 
     public override void Start()

@@ -252,7 +252,9 @@ public class SearchDecider : BotSubClass<SearchClass>
             return true;
         }
 
-        if (enemy.Seen && enemy.TimeSinceSeen < 2f)
+        // Same window the personal check below uses, otherwise the bot drops the search for the gap and runs to cover.
+        float recentSeenWindow = Mathf.Max(2f, Mathf.Clamp(timeBeforeSearch / 3f, 0f, 120f));
+        if (enemy.Seen && enemy.TimeSinceSeen < recentSeenWindow)
         {
             reason = EWantToSearchReason.ContinueSearch_EnemyVisible;
             return true;
