@@ -104,7 +104,13 @@ internal class CombatSoloLayer(BotOwner bot, int priority) : SAINLayer(bot, prio
         {
             return true;
         }
-        return _currentDecision != _lastDecision;
+        // Retreat and SeekCover share one action, restarting it drops the held cover.
+        return SameAction(_currentDecision) != SameAction(_lastDecision);
+    }
+
+    private static ECombatDecision SameAction(ECombatDecision decision)
+    {
+        return decision == ECombatDecision.Retreat ? ECombatDecision.SeekCover : decision;
     }
 
     private bool _doSurgeryAction;

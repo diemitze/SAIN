@@ -37,6 +37,12 @@ public class SAINCoverClass : BotComponentClassBase
 
     public CoverPoint CoverInUse { get; private set; }
 
+    // The cover is cleared when the seek action stops, so this tells whether the bot was just in cover.
+    public bool RecentlyInCover
+    {
+        get { return _recentCoverTarget != null && _recentCoverExpireTime > Time.time; }
+    }
+
     private float _spottedTime;
     public bool SpottedInCover
     {

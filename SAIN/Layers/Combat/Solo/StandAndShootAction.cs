@@ -39,6 +39,11 @@ public class StandAndShootAction(BotOwner bot) : BotAction(bot, nameof(StandAndS
         {
             return false;
         }
+        // Strafing 6 m out of cover, then running back, is the in-out dance. Only do it in the open.
+        if (Bot.Cover.HasCover || Bot.Cover.RecentlyInCover)
+        {
+            return false;
+        }
         if (FindSwingMovePosition(Bot.Transform.NavData, enemy, out Vector3 movePosition))
         {
             return Bot.Mover.WalkToPoint(movePosition, false);
