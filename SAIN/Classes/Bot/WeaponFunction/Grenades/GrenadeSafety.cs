@@ -22,6 +22,9 @@ public static class GrenadeSafety
     private const float RESTITUTION = 0.08f;
     private const float FRICTION = 0.9f;
 
+    // Doors and trees stop a real grenade but are not in the plain high poly mask.
+    private static readonly int ObstacleMask = LayersMaskController.GrenadeObstaclesColliderMask | LayerMask.GetMask("Foliage");
+
     private const float STEP = 0.05f;
     private const float MAX_SIM_TIME = 3.5f;
     private const float REST_SPEED = 0.4f;
@@ -39,7 +42,7 @@ public static class GrenadeSafety
         {
             return false;
         }
-        return !Physics.Raycast(origin, dir.normalized, NEAR_OBSTRUCTION_DIST, LayersMaskController.HighPolyWithTerrainMask);
+        return !Physics.Raycast(origin, dir.normalized, NEAR_OBSTRUCTION_DIST, ObstacleMask);
     }
 
     /// <summary>
@@ -148,7 +151,7 @@ public static class GrenadeSafety
             {
                 break;
             }
-            if (Physics.Raycast(position, move / length, out RaycastHit hit, length + 0.04f, LayersMaskController.HighPolyWithTerrainMask))
+            if (Physics.Raycast(position, move / length, out RaycastHit hit, length + 0.04f, ObstacleMask))
             {
                 position = hit.point + hit.normal * 0.04f;
                 if (!hitYet)
