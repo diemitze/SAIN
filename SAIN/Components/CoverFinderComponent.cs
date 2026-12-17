@@ -193,6 +193,8 @@ public class CoverFinderComponent : BotComponentBase
                                 botPosition,
                                 out _
                             );
+                            // The position setter ignores an unchanged position, so without this the ShallUpdate throttle never engaged.
+                            existing.CoverData.TimeLastUpdated = time;
                         }
                         else
                         {

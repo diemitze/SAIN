@@ -480,8 +480,8 @@ public class SAINMoverClass : BotComponentClassBase, IBotPathFinder
             PathData coverPathData = point.PathData;
             if (coverPathData.TimeSinceLastUpdated > 0.5f)
             {
-                coverPathData.Path.ClearCorners();
-                NavMesh.CalculatePath(navData.Position, point.Position, -1, coverPathData.Path);
+                // CalcPath stamps the update time, the raw CalculatePath left it stale so this reran on every call.
+                coverPathData.CalcPath(navData.Position, point.Position);
             }
             if (coverPathData.Path.status == NavMeshPathStatus.PathComplete)
             {
