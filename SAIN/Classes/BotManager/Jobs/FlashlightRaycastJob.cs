@@ -218,7 +218,10 @@ public class FlashlightRaycastJob : SainJobTemplate, IDisposable
     {
         for (int i = 0; i < Total; i++)
         {
-            RaycastJobs[i].Schedule();
+            // RaycastJob is a struct, schedule the stored element so its Handle is kept for Complete().
+            RaycastJob job = RaycastJobs[i];
+            job.Schedule();
+            RaycastJobs[i] = job;
         }
     }
 

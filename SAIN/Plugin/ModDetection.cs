@@ -56,10 +56,30 @@ public static class ModDetection
             FikaBackendUtils = FikaAssembly.GetType("Fika.Core.Main.Utils.FikaBackendUtils");
             IsServerProperty = FikaBackendUtils.GetProperty("IsServer", BindingFlags.Public | BindingFlags.Static);
             IsClientProperty = FikaBackendUtils.GetProperty("IsClient", BindingFlags.Public | BindingFlags.Static);
+            _isServer = BuildGetter(IsServerProperty);
+            _isClient = BuildGetter(IsClientProperty);
         }
+
+        // Called every world tick, a bound delegate avoids PropertyInfo.GetValue and boxing.
+        private static Func<bool> BuildGetter(PropertyInfo property)
+        {
+            var getter = property?.GetGetMethod();
+            if (getter == null || getter.ReturnType != typeof(bool))
+            {
+                return null;
+            }
+            return (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), getter);
+        }
+
+        private static Func<bool> _isServer;
+        private static Func<bool> _isClient;
 
         public static bool IsServer()
         {
+            if (_isServer != null)
+            {
+                return _isServer();
+            }
             if (IsServerProperty == null)
             {
                 return false;
@@ -70,6 +90,10 @@ public static class ModDetection
 
         public static bool IsClient()
         {
+            if (_isClient != null)
+            {
+                return _isClient();
+            }
             if (IsClientProperty == null)
             {
                 return false;

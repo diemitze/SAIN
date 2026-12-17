@@ -25,11 +25,11 @@ public class UpdateLightEnablePatch : ModulePatch
     public static bool PatchPrefix(float curLightDist, ref float __result, BotLight __instance)
     {
         __result = curLightDist;
-        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var flashedBot) && flashedBot.Flashed.IsFlashed)
+        if (!__instance._owner)
         {
             return false;
         }
-        if (!__instance._owner)
+        if (SAINEnableClass.GetSAIN(__instance._owner.ProfileId, out var flashedBot) && flashedBot.Flashed.IsFlashed)
         {
             return false;
         }

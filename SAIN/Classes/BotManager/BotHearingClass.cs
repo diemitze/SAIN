@@ -103,16 +103,19 @@ public class BotHearingClass : BotManagerBase
         BotController.StartCoroutine(WaitDelayThenPlayDefaultBotEvent(soundType, playerComponent, position, range, volume));
     }
 
+    private const float DEFAULT_BOT_EVENT_DELAY = 0.1f;
+    private static readonly WaitForSeconds _defaultDelay = new(DEFAULT_BOT_EVENT_DELAY);
+
     private IEnumerator WaitDelayThenPlayDefaultBotEvent(
         SAINSoundType soundType,
         PlayerComponent playerComponent,
         Vector3 position,
         float range,
         float volume,
-        float delay = 0.1f
+        float delay = DEFAULT_BOT_EVENT_DELAY
     )
     {
-        yield return new WaitForSeconds(delay);
+        yield return delay == DEFAULT_BOT_EVENT_DELAY ? _defaultDelay : new WaitForSeconds(delay);
         if (playerComponent?.Player?.HealthController?.IsAlive == true && playerComponent.IsActive)
         {
             playBotEvent(playerComponent.Player, position, range * volume, soundType);
