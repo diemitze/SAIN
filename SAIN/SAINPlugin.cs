@@ -121,6 +121,13 @@ public class SAINPlugin : BaseUnityPlugin
             "How much PMC bots talk: callouts, taunts, replies and idle mumbles. Full = SAIN default. Reduced = about 30 percent of them. Off = none. Pain, death and breathing are never touched. Does not affect other bot types"
         );
 
+        PersonalityVoiceEnabled = Config.Bind(
+            "Voice",
+            "Personality Voice Lines",
+            true,
+            "Bots add voice lines that fit their personality, such as chads joking with friendly fire lines or timmys yelping while holding an angle. Goes through the normal talk limits and the PMC Voice Lines option"
+        );
+
         const string perf = "Performance";
         LiteScavsEnabled = Config.Bind(
             perf,
@@ -186,6 +193,7 @@ public class SAINPlugin : BaseUnityPlugin
 
     public static ConfigEntry<bool> LiteScavsEnabled { get; private set; }
     public static ConfigEntry<PmcVoiceLevel> PmcVoiceLines { get; private set; }
+    public static ConfigEntry<bool> PersonalityVoiceEnabled { get; private set; }
     public static ConfigEntry<bool> SkipIdleLooks { get; private set; }
     public static ConfigEntry<bool> ProfilerEnabled { get; private set; }
 

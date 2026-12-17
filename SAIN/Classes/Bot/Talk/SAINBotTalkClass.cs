@@ -55,6 +55,7 @@ public class SAINBotTalkClass : BotComponentClassBase
 
     public EnemyTalk EnemyTalk { get; private set; }
     public GroupTalk GroupTalk { get; private set; }
+    public PersonalityVoice PersonalityVoice { get; private set; }
 
     public SAINBotTalkClass(BotComponent sain)
         : base(sain)
@@ -63,6 +64,7 @@ public class SAINBotTalkClass : BotComponentClassBase
         PhraseObjectsAdd(_phraseDictionary);
         GroupTalk = new GroupTalk(sain);
         EnemyTalk = new EnemyTalk(sain);
+        PersonalityVoice = new PersonalityVoice(sain);
         _timeCanTalk = Time.time + UnityEngine.Random.Range(1f, 2f);
     }
 
@@ -71,6 +73,7 @@ public class SAINBotTalkClass : BotComponentClassBase
         //Player.BeingHitAction += GetHit;
         GroupTalk.Init();
         EnemyTalk.Init();
+        PersonalityVoice.Init();
         base.Init();
     }
 
@@ -108,6 +111,7 @@ public class SAINBotTalkClass : BotComponentClassBase
         if (CanTalk && _timeCanTalk < Time.time)
         {
             EnemyTalk.ManualUpdate();
+            PersonalityVoice.ManualUpdate();
             if (_allTalkDelay < Time.time)
             {
                 checkTalk();
@@ -168,6 +172,7 @@ public class SAINBotTalkClass : BotComponentClassBase
         _phraseDictionary.Clear();
         GroupTalk.Dispose();
         EnemyTalk.Dispose();
+        PersonalityVoice.Dispose();
         base.Dispose();
     }
 
@@ -296,6 +301,19 @@ public class SAINBotTalkClass : BotComponentClassBase
             case EPhraseTrigger.OnBreath:
                 return false;
         }
+        return PmcLevelBlocks();
+    }
+
+    /// <summary>
+    /// For personality flavour lines. Unlike real pain sounds these must obey the PMC option even when they reuse a pain phrase.
+    /// </summary>
+    public bool PersonalityLineBlocked()
+    {
+        return Bot.Info.Profile.IsPMC && PmcLevelBlocks();
+    }
+
+    private static bool PmcLevelBlocks()
+    {
         switch (SAINPlugin.PmcVoiceLines.Value)
         {
             case PmcVoiceLevel.Off:
