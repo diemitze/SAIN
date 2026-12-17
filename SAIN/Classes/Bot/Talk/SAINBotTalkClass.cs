@@ -281,8 +281,40 @@ public class SAINBotTalkClass : BotComponentClassBase
         tellSpeakerToSay(phrase, mask, mask == ETagStatus.Combat);
     }
 
+    // Single exit to the speaker for everything SAIN says, so the PMC option covers callouts, taunts, replies and mumbles alike.
+    private bool PmcVoiceBlocked(EPhraseTrigger trigger)
+    {
+        if (!Bot.Info.Profile.IsPMC)
+        {
+            return false;
+        }
+        switch (trigger)
+        {
+            case EPhraseTrigger.OnDeath:
+            case EPhraseTrigger.OnAgony:
+            case EPhraseTrigger.OnBeingHurt:
+            case EPhraseTrigger.OnBreath:
+                return false;
+        }
+        switch (SAINPlugin.PmcVoiceLines.Value)
+        {
+            case PmcVoiceLevel.Off:
+                return true;
+            case PmcVoiceLevel.Reduced:
+                return !EFTMath.RandomBool(PMC_REDUCED_CHANCE);
+            default:
+                return false;
+        }
+    }
+
+    private const float PMC_REDUCED_CHANCE = 30f;
+
     private void tellSpeakerToSay(EPhraseTrigger trigger, ETagStatus mask = (ETagStatus)0, bool aggressive = false)
     {
+        if (PmcVoiceBlocked(trigger))
+        {
+            return;
+        }
         if (trigger == EPhraseTrigger.MumblePhrase)
         {
             trigger = ((aggressive || Time.time < Player.Awareness) ? EPhraseTrigger.OnFight : EPhraseTrigger.OnMutter);

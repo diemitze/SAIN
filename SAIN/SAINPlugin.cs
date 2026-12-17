@@ -114,6 +114,13 @@ public class SAINPlugin : BaseUnityPlugin
             new ConfigDescription("Seconds a bot keeps the gun trained on where you were", new AcceptableValueRange<float>(0f, 60f))
         );
 
+        PmcVoiceLines = Config.Bind(
+            "Voice",
+            "PMC Voice Lines",
+            PmcVoiceLevel.Reduced,
+            "How much PMC bots talk: callouts, taunts, replies and idle mumbles. Full = SAIN default. Reduced = about 30 percent of them. Off = none. Pain, death and breathing are never touched. Does not affect other bot types"
+        );
+
         const string perf = "Performance";
         LiteScavsEnabled = Config.Bind(
             perf,
@@ -178,6 +185,7 @@ public class SAINPlugin : BaseUnityPlugin
     public static ConfigEntry<bool> CorrectVisionTiming { get; private set; }
 
     public static ConfigEntry<bool> LiteScavsEnabled { get; private set; }
+    public static ConfigEntry<PmcVoiceLevel> PmcVoiceLines { get; private set; }
     public static ConfigEntry<bool> SkipIdleLooks { get; private set; }
     public static ConfigEntry<bool> ProfilerEnabled { get; private set; }
 
