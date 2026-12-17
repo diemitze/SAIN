@@ -439,7 +439,7 @@ public class CheckFlashlightPatch : ModulePatch
         PlayerComponent playerComponent = GameWorldComponent.Instance?.PlayerTracker.GetPlayerComponent(____player?.ProfileId);
         if (playerComponent != null)
         {
-            BotManagerComponent.Instance.BotHearing.PlayAISound(
+            BotManagerComponent.Instance?.BotHearing?.PlayAISound(
                 playerComponent,
                 SAINSoundType.GearSound,
                 playerComponent.Player.WeaponRoot.position,

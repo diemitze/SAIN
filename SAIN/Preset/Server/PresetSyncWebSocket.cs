@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
@@ -40,6 +41,7 @@ public sealed class PresetSyncWebSocket
 
     private readonly WebSocket _webSocket;
     private bool _reconnecting;
+    private int _reconnectGuard;
     private bool _closing;
 
     public bool Connected
@@ -65,7 +67,8 @@ public sealed class PresetSyncWebSocket
         };
         _webSocket.OnClose += (sender, e) =>
         {
-            if (_closing || _reconnecting)
+            // Atomic, two quick closes could otherwise both start a reconnect loop.
+            if (_closing || Interlocked.CompareExchange(ref _reconnectGuard, 1, 0) != 0)
             {
                 return;
             }
@@ -189,5 +192,6 @@ public sealed class PresetSyncWebSocket
             }
         }
         _reconnecting = false;
+        Interlocked.Exchange(ref _reconnectGuard, 0);
     }
 }
